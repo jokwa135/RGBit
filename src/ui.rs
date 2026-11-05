@@ -1,7 +1,7 @@
 use crate::color::{Gain, Rgb};
 use crate::config::{Config, DeviceSettings, Lighting};
 use crate::devices::{falchion, DeviceKind, Effect};
-use crate::engine::{Cmd, DeviceInfo, Engine};
+use crate::engine::{BoardLighting, Cmd, DeviceInfo, Engine, HeaderLighting};
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use crate::style::{self, Icon};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -264,7 +264,30 @@ impl App {
                     continue;
                 }
             }
-            let s = self.settings(&info.id);
+            let mut s = self.settings(&info.id);
+            if !info.rgb_headers.is_empty() {
+                s.init_rgb_headers(&info.rgb_headers);
+                let lighting = if s.synced { &global } else { &s.lighting };
+                let independent = (!s.synced && s.leds.is_some()) || info.rgb_headers.iter().any(|header| {
+                    let settings = &s.rgb_headers[&header.number];
+                    let header_lighting = if settings.synced { &global } else { &settings.lighting };
+                    header_lighting.effect != lighting.effect || header_lighting.speed != lighting.speed
+                });
+                if independent {
+                    let headers = info.rgb_headers.iter().map(|header| {
+                        let settings = &s.rgb_headers[&header.number];
+                        let lighting = if settings.synced { &global } else { &settings.lighting };
+                        HeaderLighting { led_index: header.led_index, effect: lighting.effect, speed: lighting.speed }
+                    }).collect();
+                    engine.send(&info.id, Cmd::Board(BoardLighting {
+                        effect: lighting.effect,
+                        speed: lighting.speed,
+                        leds: if s.synced { None } else { s.leds.clone() },
+                        headers,
+                    }));
+                    continue;
+                }
+            }
             if !s.synced {
                 let cmd = match &s.leds {
                     Some(l) => Cmd::Leds(l.clone()),
@@ -435,6 +458,7 @@ impl App {
 
         for info in self.devices.clone() {
             let mut s = self.settings(&info.id);
+            s.init_rgb_headers(&info.rgb_headers);
             let err = info.last_error.lock().unwrap().clone();
             let shown = if s.synced { self.cfg.profile().global.effect } else { s.lighting.effect };
             let mut changed = false;
@@ -450,7 +474,13 @@ impl App {
                         ui.horizontal(|ui| {
                             let (d, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
                             ui.painter().circle_filled(d.center(), 4.0, if err.is_none() { style::OK } else { style::BAD });
-                            let state = if err.is_some() { "Error".to_string() } else { format!("{} LEDs", info.led_count) };
+                            let state = if err.is_some() {
+                                "Error".to_string()
+                            } else if !info.rgb_headers.is_empty() {
+                                format!("{} onboard LEDs · {} RGB headers", info.led_count.saturating_sub(info.rgb_headers.len()), info.rgb_headers.len())
+                            } else {
+                                format!("{} LEDs", info.led_count)
+                            };
                             ui.label(egui::RichText::new(state).small().color(style::MUTED));
                         });
                     });
@@ -487,6 +517,34 @@ impl App {
                     style::hint(ui, "Showing per-key colours from the Keyboard page.");
                 }
             });
+            for header in &info.rgb_headers {
+                let settings = s.rgb_headers.get_mut(&header.number).unwrap();
+                let label = format!("RGB Header {}", header.number);
+                ui.push_id((&info.id, header.number), |ui| {
+                    style::card(ui, None, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                changed |= ui.add(
+                                    egui::TextEdit::singleline(&mut settings.name)
+                                        .hint_text(&label)
+                                        .font(style::heading_font(15.5))
+                                        .desired_width(240.0)
+                                        .char_limit(80)
+                                ).on_hover_text("Name the lights connected to this header").changed();
+                                ui.label(egui::RichText::new(format!("{label} · 12V RGB output")).small().color(style::MUTED));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                changed |= style::toggle(ui, &mut settings.synced, "Follow all").changed();
+                            });
+                        });
+                        style::hint(ui, "Connected devices cannot be detected. All lights on this header share one color.");
+                        if !settings.synced {
+                            ui.add_space(4.0);
+                            changed |= Self::effect_editor(ui, &mut settings.lighting);
+                        }
+                    });
+                });
+            }
             if changed {
                 *self.settings_mut(&info.id) = s;
                 self.cfg.save();
@@ -859,5 +917,162 @@ impl eframe::App for App {
             });
         // Keep error badges and fan readings fresh while visible.
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(1000));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::devices::ene::{tests::motherboard_with_bus, SharedBus};
+    use std::time::{Duration, Instant};
+
+    struct HeadlessUi {
+        app: App,
+        ctx: egui::Context,
+        output: egui::FullOutput,
+        frame: u64,
+    }
+
+    impl HeadlessUi {
+        fn render(&mut self, events: Vec<egui::Event>) {
+            self.frame += 1;
+            self.output = self.ctx.run_ui(egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 1800.0))),
+                time: Some(self.frame as f64 / 60.0),
+                events,
+                ..Default::default()
+            }, |ui| self.app.tab_lighting(ui));
+            self.output.textures_delta.clear();
+        }
+
+        fn text(&self, text: &str, index: usize) -> Pos2 {
+            let positions: Vec<_> = self.output.shapes.iter().filter_map(|shape| {
+                if let egui::epaint::Shape::Text(label) = &shape.shape {
+                    (label.galley.job.text == text).then(|| label.pos + label.galley.rect.center().to_vec2())
+                } else { None }
+            }).collect();
+            *positions.get(index).unwrap_or_else(|| panic!("missing UI text {text:?}, index {index}; found {positions:?}"))
+        }
+
+        fn swatch(&self, color: Rgb, index: usize) -> Pos2 {
+            let positions: Vec<_> = self.output.shapes.iter().filter_map(|shape| {
+                if let egui::epaint::Shape::Circle(circle) = &shape.shape {
+                    (circle.radius == 9.0 && circle.fill == to_c32(color)).then_some(circle.center)
+                } else { None }
+            }).collect();
+            *positions.get(index).unwrap_or_else(|| panic!("missing color swatch {color:?}, index {index}"))
+        }
+
+        fn click(&mut self, pos: Pos2) {
+            self.render(vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
+                pos, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
+            }]);
+            self.render(vec![egui::Event::PointerButton {
+                pos, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
+            }]);
+            self.render(Vec::new());
+        }
+    }
+
+    fn controller_colors(bus: &SharedBus) -> Vec<Rgb> {
+        let mut bus = bus.lock();
+        (0..5u16).map(|index| {
+            let mut read = |offset: u16| {
+                bus.write_word_data(0x4E, 0x00, (0x8100 + index * 3 + offset).swap_bytes()).unwrap();
+                bus.read_byte_data(0x4E, 0x81).unwrap()
+            };
+            let r = read(0);
+            let b = read(1);
+            let g = read(2);
+            Rgb::new(r, g, b)
+        }).collect()
+    }
+
+    fn wait_for_colors(bus: &SharedBus, expected: &[Rgb]) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let actual = controller_colors(bus);
+            if actual == expected { return }
+            assert!(Instant::now() < deadline, "controller colors differ: actual={actual:?}, expected={expected:?}");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn header_widgets_drive_driver_slots_and_save_settings_without_a_window() {
+        let (board, bus) = motherboard_with_bus();
+        let (engine, worker) = Engine::with_test_device(Box::new(board));
+        let devices = engine.devices();
+        let id = devices[0].id.clone();
+        let ctx = egui::Context::default();
+        style::apply(&ctx);
+        let app = App {
+            cfg: Config::default(), engine: Arc::new(Mutex::new(Some(engine))), devices,
+            log: Vec::new(), started: true, tab: Tab::Lighting, brush: [255; 3], calib_code: 0x08,
+            white_test: false, new_profile: String::new(), autostart: false,
+            flags: Arc::new(TrayFlags::default()), allow_close: false, _tray: None,
+            keys: falchion::layout(), fans: crate::fans::FanPanel::preview(),
+            ir: crate::ir_ui::IrPanel::default(),
+        };
+        let mut ui = HeadlessUi { app, ctx, output: Default::default(), frame: 0 };
+        ui.app.apply_all();
+        ui.render(Vec::new());
+        ui.render(Vec::new());
+        let global = Rgb::new(0, 120, 255);
+        wait_for_colors(&bus, &[global; 5]);
+
+        // Following headers must preserve the original controller-wide Off path.
+        ui.app.cfg.profile_mut().global.effect = Effect::Off;
+        ui.app.apply_all();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let direct = {
+                let mut bus = bus.lock();
+                bus.write_word_data(0x4E, 0x00, 0x8020u16.swap_bytes()).unwrap();
+                bus.read_byte_data(0x4E, 0x81).unwrap()
+            };
+            if direct == 0 { break }
+            assert!(Instant::now() < deadline, "following headers bypassed the original hardware Off command");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        ui.app.cfg.profile_mut().global.effect = Effect::Static(global);
+        ui.app.apply_all();
+        wait_for_colors(&bus, &[global; 5]);
+
+        // Edit the real TextEdit widget, then use the real toggle and color swatches.
+        ui.click(ui.text("RGB Header 1", 0));
+        ui.render(vec![egui::Event::Text("Case fans".into())]);
+        assert_eq!(ui.app.settings(&id).rgb_headers[&1].name, "Case fans");
+        ui.click(ui.text("Follow all", 1));
+        assert!(!ui.app.settings(&id).rgb_headers[&1].synced);
+        ui.click(ui.swatch(Rgb::new(255, 0, 0), 1));
+        wait_for_colors(&bus, &[global, global, global, Rgb::new(255, 0, 0), global]);
+
+        ui.click(ui.text("Follow all", 2));
+        let blue = Rgb::new(0, 80, 255);
+        ui.click(ui.swatch(blue, 2));
+        wait_for_colors(&bus, &[global, global, global, Rgb::new(255, 0, 0), blue]);
+        ui.click(ui.text("Off", 2));
+        wait_for_colors(&bus, &[global, global, global, Rgb::new(255, 0, 0), Rgb::BLACK]);
+
+        ui.click(ui.text("Spectrum", 1));
+        let before = controller_colors(&bus)[3];
+        std::thread::sleep(Duration::from_millis(150));
+        let after = controller_colors(&bus);
+        assert_ne!(before, after[3]);
+        assert_eq!(&after[..3], &[global; 3]);
+        assert_eq!(after[4], Rgb::BLACK);
+
+        ui.click(ui.text("Follow all", 1));
+        wait_for_colors(&bus, &[global, global, global, global, Rgb::BLACK]);
+        let saved = Config::load();
+        let headers = &saved.profile().devices[&id].rgb_headers;
+        assert_eq!(headers[&1].name, "Case fans");
+        assert!(headers[&1].synced);
+        assert!(!headers[&2].synced);
+        assert_eq!(headers[&2].lighting.effect, Effect::Off);
+        println!("Verified real UI widgets -> saved profile -> app command -> worker -> ENE driver registers; no native window or desktop input used");
+        drop(ui);
+        worker.join().unwrap();
     }
 }

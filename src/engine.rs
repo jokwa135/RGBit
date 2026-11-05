@@ -3,7 +3,7 @@
 //! is applied when several queue up (e.g. while dragging a colour picker).
 
 use crate::color::{Gain, Rgb};
-use crate::devices::{DeviceKind, Effect, RgbDevice, Speed, Zone};
+use crate::devices::{DeviceKind, Effect, RgbDevice, RgbHeader, Speed, Zone};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -12,6 +12,39 @@ pub enum Cmd {
     Effect(Effect, Speed),
     Leds(Vec<Rgb>),
     Gains(BTreeMap<u8, Gain>),
+    Board(BoardLighting),
+}
+
+pub struct HeaderLighting {
+    pub led_index: usize,
+    pub effect: Effect,
+    pub speed: Speed,
+}
+
+/// One frame for the shared motherboard controller, with independent RGB outputs.
+pub struct BoardLighting {
+    pub effect: Effect,
+    pub speed: Speed,
+    pub leds: Option<Vec<Rgb>>,
+    pub headers: Vec<HeaderLighting>,
+}
+
+impl BoardLighting {
+    fn colors(&self, t: f32, positions: &[f32]) -> Vec<Rgb> {
+        let mut colors = self.leds.clone().unwrap_or_else(|| frame(self.effect, self.speed, t, positions));
+        colors.resize(positions.len(), Rgb::BLACK);
+        colors.truncate(positions.len());
+        for header in &self.headers {
+            if let Some(color) = colors.get_mut(header.led_index) {
+                *color = frame(header.effect, header.speed, t, &[positions[header.led_index]])[0];
+            }
+        }
+        colors
+    }
+
+    fn is_animated(&self) -> bool {
+        (self.leds.is_none() && is_animated(self.effect)) || self.headers.iter().any(|h| is_animated(h.effect))
+    }
 }
 
 #[derive(Clone)]
@@ -20,6 +53,7 @@ pub struct DeviceInfo {
     pub name: String,
     pub kind: DeviceKind,
     pub zones: Vec<Zone>,
+    pub rgb_headers: Vec<RgbHeader>,
     pub led_count: usize,
     pub positions: Vec<f32>,
     pub last_error: Arc<Mutex<Option<String>>>,
@@ -75,8 +109,12 @@ pub fn is_animated(effect: Effect) -> bool {
     matches!(effect, Effect::Breathing(_) | Effect::Spectrum | Effect::Wave)
 }
 
+fn animation_time() -> f32 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f32()
+}
+
 fn animate(workers: Arc<Vec<Worker>>, anim: Arc<Mutex<Option<Animation>>>) {
-    let start = std::time::Instant::now();
     let mut n: u64 = 0;
     loop {
         // ~15 frames/s; slow devices (keyboard, mouse) simply skip frames.
@@ -90,7 +128,7 @@ fn animate(workers: Arc<Vec<Worker>>, anim: Arc<Mutex<Option<Animation>>>) {
                 .collect();
             log_line(&format!("frame times: {}", lat.join(", ")));
         }
-        let t = start.elapsed().as_secs_f32();
+        let t = animation_time();
         for w in workers.iter().filter(|w| a.device_ids.contains(&w.info.id)) {
             // Half the apply time ~ when the frame becomes visible on average.
             let ahead = w.info.latency_ms.load(std::sync::atomic::Ordering::Relaxed) as f32 / 2000.0;
@@ -105,19 +143,48 @@ fn run(
     err: Arc<Mutex<Option<String>>>,
     latency: Arc<std::sync::atomic::AtomicU32>,
 ) {
-    while let Ok(first) = rx.recv() {
+    let positions = dev.led_positions();
+    let mut board: Option<BoardLighting> = None;
+    loop {
+        let received = if board.as_ref().is_some_and(BoardLighting::is_animated) {
+            rx.recv_timeout(std::time::Duration::from_millis(66))
+        } else {
+            rx.recv().map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
+        };
+        let first = match received {
+            Ok(cmd) => Some(cmd),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         let mut latest_light: Option<Cmd> = None;
         let mut gains: Option<BTreeMap<u8, Gain>> = None;
         let mut take = |c: Cmd| match c {
             Cmd::Gains(g) => gains = Some(g),
             other => latest_light = Some(other),
         };
-        take(first);
+        if let Some(first) = first {
+            take(first);
+        }
         while let Ok(c) = rx.try_recv() {
             take(c);
         }
         if let Some(g) = gains {
             dev.set_gains(&g);
+        }
+        latest_light = match latest_light {
+            Some(Cmd::Board(settings)) => {
+                board = Some(settings);
+                None
+            }
+            Some(other) => {
+                board = None;
+                Some(other)
+            }
+            None => None,
+        };
+        if let Some(settings) = &board {
+            let ahead = latency.load(std::sync::atomic::Ordering::Relaxed) as f32 / 2000.0;
+            latest_light = Some(Cmd::Leds(settings.colors(animation_time() + ahead, &positions)));
         }
         let res = match latest_light {
             Some(Cmd::Effect(e, s)) => dev.set_effect(e, s),
@@ -154,6 +221,25 @@ pub fn log_line(msg: &str) {
 }
 
 impl Engine {
+    #[cfg(test)]
+    pub(crate) fn with_test_device(dev: Box<dyn RgbDevice>) -> (Self, std::thread::JoinHandle<()>) {
+        let info = DeviceInfo {
+            id: dev.id(), name: dev.name(), kind: dev.kind(), zones: dev.zones(),
+            rgb_headers: dev.rgb_headers(), led_count: dev.led_count(), positions: dev.led_positions(),
+            last_error: Arc::new(Mutex::new(None)),
+            latency_ms: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+        };
+        let (tx, rx) = channel();
+        let err = info.last_error.clone();
+        let latency = info.latency_ms.clone();
+        let thread = std::thread::spawn(move || run(dev, rx, err, latency));
+        (Self {
+            workers: Arc::new(vec![Worker { info, tx }]),
+            animation: Arc::new(Mutex::new(None)),
+            log: Vec::new(),
+        }, thread)
+    }
+
     /// Fake device list for `--preview` (UI screenshots): touches no hardware.
     pub fn preview() -> Self {
         let fake = [
@@ -178,6 +264,11 @@ impl Engine {
                         name: (*name).into(),
                         kind: *kind,
                         zones: vec![Zone { name: "Lights".into(), leds: *n }],
+                        rgb_headers: if *kind == DeviceKind::Motherboard {
+                            vec![RgbHeader { number: 1, led_index: 3 }, RgbHeader { number: 2, led_index: 4 }]
+                        } else {
+                            Vec::new()
+                        },
                         led_count: *n,
                         positions: (0..*n).map(|j| j as f32 / *n as f32).collect(),
                         last_error: Arc::new(Mutex::new(None)),
@@ -203,6 +294,7 @@ impl Engine {
                 name: dev.name(),
                 kind: dev.kind(),
                 zones: dev.zones(),
+                rgb_headers: dev.rgb_headers(),
                 led_count: dev.led_count(),
                 positions: dev.led_positions(),
                 last_error: Arc::new(Mutex::new(None)),
@@ -238,4 +330,93 @@ impl Engine {
         }
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn header_colors_do_not_overwrite_the_board_or_other_header() {
+        let board = BoardLighting {
+            effect: Effect::Static(Rgb::new(10, 20, 30)),
+            speed: 2,
+            leds: None,
+            headers: vec![
+                HeaderLighting { led_index: 3, effect: Effect::Static(Rgb::new(255, 0, 0)), speed: 2 },
+                HeaderLighting { led_index: 4, effect: Effect::Off, speed: 2 },
+            ],
+        };
+        let colors = board.colors(1.0, &[0.0, 0.2, 0.4, 0.6, 0.8]);
+        assert_eq!(&colors[..3], &[Rgb::new(10, 20, 30); 3]);
+        assert_eq!(colors[3], Rgb::new(255, 0, 0));
+        assert_eq!(colors[4], Rgb::BLACK);
+    }
+
+    #[test]
+    fn a_header_can_animate_while_its_sibling_is_static() {
+        let board = BoardLighting {
+            effect: Effect::Static(Rgb::WHITE),
+            speed: 2,
+            leds: None,
+            headers: vec![
+                HeaderLighting { led_index: 3, effect: Effect::Spectrum, speed: 4 },
+                HeaderLighting { led_index: 4, effect: Effect::Static(Rgb::new(0, 0, 255)), speed: 2 },
+            ],
+        };
+        let positions = [0.0, 0.2, 0.4, 0.6, 0.8];
+        let first = board.colors(0.0, &positions);
+        let second = board.colors(1.0, &positions);
+        assert_eq!(&first[..3], &second[..3]);
+        assert_ne!(first[3], second[3]);
+        assert_eq!(first[4], Rgb::new(0, 0, 255));
+        assert_eq!(second[4], first[4]);
+    }
+
+    struct RecordingBoard(Sender<Vec<Rgb>>);
+
+    impl RgbDevice for RecordingBoard {
+        fn id(&self) -> String { "board".into() }
+        fn name(&self) -> String { "Board".into() }
+        fn kind(&self) -> DeviceKind { DeviceKind::Motherboard }
+        fn zones(&self) -> Vec<Zone> { vec![Zone { name: "Lights".into(), leds: 5 }] }
+        fn set_leds(&mut self, colors: &[Rgb]) -> anyhow::Result<()> {
+            self.0.send(colors.to_vec())?;
+            Ok(())
+        }
+        fn set_effect(&mut self, effect: Effect, speed: Speed) -> anyhow::Result<()> {
+            self.set_leds(&frame(effect, speed, 0.0, &self.led_positions()))
+        }
+    }
+
+    #[test]
+    fn worker_animates_a_header_and_lights_off_stops_it() {
+        use std::time::Duration;
+        let (tx, rx) = channel();
+        let (colors_tx, colors_rx) = channel();
+        let err = Arc::new(Mutex::new(None));
+        let latency = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let worker = std::thread::spawn(move || run(Box::new(RecordingBoard(colors_tx)), rx, err, latency));
+        tx.send(Cmd::Board(BoardLighting {
+            effect: Effect::Static(Rgb::WHITE), speed: 2, leds: None,
+            headers: vec![
+                HeaderLighting { led_index: 3, effect: Effect::Spectrum, speed: 4 },
+                HeaderLighting { led_index: 4, effect: Effect::Off, speed: 2 },
+            ],
+        })).unwrap();
+        let first = colors_rx.recv_timeout(Duration::from_secs(2)).expect("initial header frame");
+        let second = colors_rx.recv_timeout(Duration::from_secs(2)).expect("animated header frame");
+        assert_eq!(&second[..3], &[Rgb::WHITE; 3]);
+        assert_ne!(first[3], second[3]);
+        assert_eq!(second[4], Rgb::BLACK);
+        tx.send(Cmd::Effect(Effect::Off, 0)).unwrap();
+        loop {
+            if colors_rx.recv_timeout(Duration::from_secs(2)).unwrap() == vec![Rgb::BLACK; 5] {
+                break;
+            }
+        }
+        assert!(matches!(colors_rx.recv_timeout(Duration::from_millis(180)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)));
+        drop(tx);
+        worker.join().unwrap();
+    }
 }

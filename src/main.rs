@@ -49,7 +49,7 @@ fn main() {
         .with_visible(!hidden);
     if preview {
         // Off-screen so preview screenshots never cover the user's windows.
-        viewport = viewport.with_position([-4000.0, 100.0]);
+        viewport = viewport.with_position([-4000.0, 100.0]).with_active(false).with_inner_size([1000.0, 1200.0]);
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     let _ = eframe::run_native("RGBit", options, Box::new(|cc| Ok(Box::new(ui::App::new(cc)))));

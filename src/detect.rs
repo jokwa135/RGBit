@@ -137,6 +137,9 @@ pub fn detect_all() -> Detected {
 
     for d in &devices {
         log.push(format!("Found {} ({} LEDs)", d.name(), d.led_count()));
+        for header in d.rgb_headers() {
+            log.push(format!("RGB Header {}: 12V RGB output (connected lights cannot be detected)", header.number));
+        }
     }
     Detected { devices, log }
 }

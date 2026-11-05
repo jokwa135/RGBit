@@ -20,6 +20,13 @@ pub struct Zone {
     pub leds: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RgbHeader {
+    pub number: usize,
+    /// One RGB control slot, regardless of how many lights are attached.
+    pub led_index: usize,
+}
+
 /// Effects every device can run in its own hardware (smooth, no CPU use).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Effect {
@@ -39,6 +46,9 @@ pub trait RgbDevice: Send {
     fn name(&self) -> String;
     fn kind(&self) -> DeviceKind;
     fn zones(&self) -> Vec<Zone>;
+    fn rgb_headers(&self) -> Vec<RgbHeader> {
+        Vec::new()
+    }
     fn led_count(&self) -> usize {
         self.zones().iter().map(|z| z.leds).sum()
     }

@@ -11,7 +11,13 @@ Small Windows app (single ~5 MB exe, tray + window) that replaces OpenRGB for on
 | ASUS ROG Strix RTX 3060 | ENE controller on the GPU I2C bus via NvAPI |
 | Fans and temperatures (ITE IT8665E) | Super I/O via PawnIO LpcIO |
 
-Features: synced effects driven by the app (with per-device latency compensation), per-key keyboard colours, per-key colour correction, manual fan control with safety floors and overheat failsafe, profiles, start with Windows, IR remote record/replay through the sound card (experimental).
+Features: synced effects driven by the app (with per-device latency compensation), separate motherboard RGB header controls, per-key keyboard colours, per-key colour correction, manual fan control with safety floors and overheat failsafe, profiles, start with Windows, IR remote record/replay through the sound card (experimental).
+
+## Motherboard RGB headers
+
+The Lighting page lists RGB Header 1 and RGB Header 2 below the motherboard. Name the lights connected to each header and turn off "Follow all" to choose its own colour or effect. Header names and lighting settings are saved in each profile. The motherboard control applies to its onboard lights.
+
+The B450-F's 12V RGB headers cannot report connected device names, counts or presence. Each header controls all of its attached lights as one colour output, including devices on a splitter or a hub in motherboard-sync mode.
 
 ## Build
 

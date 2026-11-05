@@ -1,7 +1,7 @@
 //! ENE (ASUS Aura) SMBus lighting controllers: motherboard, RAM sticks and ASUS GPUs.
 //! Ported from OpenRGB ENESMBusController / ENESMBusControllerDetect.
 
-use super::{DeviceKind, Effect, RgbDevice, Speed, Zone};
+use super::{DeviceKind, Effect, RgbDevice, RgbHeader, Speed, Zone};
 use crate::bus::SmBus;
 use crate::color::Rgb;
 use anyhow::{bail, Result};
@@ -122,6 +122,7 @@ pub struct Ene {
     direct_reg: u16,
     effect_reg: u16,
     zones: Vec<Zone>,
+    rgb_headers: Vec<RgbHeader>,
     led_count: usize,
     in_direct: bool,
 }
@@ -162,16 +163,31 @@ impl Ene {
         };
 
         let mut zones: Vec<Zone> = Vec::new();
+        let mut rgb_headers = Vec::new();
+        let mut led_offset = 0;
         for z in 0..8 {
             let n = cfg[3 + z] as usize;
             if n == 0 {
                 continue;
             }
-            let name = channel_name(cfg[channel_cfg + z]);
-            match zones.iter_mut().find(|x| x.name == name) {
-                Some(x) => x.leds += n,
-                None => zones.push(Zone { name: name.into(), leds: n }),
+            let ch = cfg[channel_cfg + z];
+            if kind == DeviceKind::Motherboard && matches!(ch, 0x86 | 0x87 | 0x91) {
+                for led_index in led_offset..led_offset + n {
+                    if led_count != 0 && led_index >= led_count as usize {
+                        break;
+                    }
+                    let number = rgb_headers.len() + 1;
+                    rgb_headers.push(RgbHeader { number, led_index });
+                    zones.push(Zone { name: format!("RGB Header {number}"), leds: 1 });
+                }
+            } else {
+                let name = channel_name(ch);
+                match zones.iter_mut().find(|x| x.name == name) {
+                    Some(x) => x.leds += n,
+                    None => zones.push(Zone { name: name.into(), leds: n }),
+                }
             }
+            led_offset += n;
         }
         let zone_total: usize = zones.iter().map(|z| z.leds).sum();
         if led_count == 0 {
@@ -193,6 +209,7 @@ impl Ene {
             direct_reg,
             effect_reg,
             zones,
+            rgb_headers,
             led_count: led_count as usize,
             in_direct: false,
         })
@@ -237,6 +254,9 @@ impl RgbDevice for Ene {
     fn zones(&self) -> Vec<Zone> {
         self.zones.clone()
     }
+    fn rgb_headers(&self) -> Vec<RgbHeader> {
+        self.rgb_headers.clone()
+    }
     fn led_count(&self) -> usize {
         self.led_count
     }
@@ -267,5 +287,344 @@ impl RgbDevice for Ene {
         self.write(REG_APPLY, APPLY)?;
         std::thread::sleep(Duration::from_millis(1));
         self.set_direct(false)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::bus::{SmbusData, BLOCK_DATA, BYTE_DATA, READ, WORD_DATA, WRITE};
+    use std::collections::BTreeMap;
+
+    struct ConfigBus {
+        pointer: u16,
+        registers: BTreeMap<u16, u8>,
+    }
+
+    impl SmBus for ConfigBus {
+        fn name(&self) -> String {
+            "PIIX4 port 1".into()
+        }
+
+        fn xfer(&mut self, _addr: u8, rw: u8, cmd: u8, size: u8, data: &mut SmbusData) -> Result<()> {
+            match (rw, cmd, size) {
+                (WRITE, 0x00, WORD_DATA) => {
+                    self.pointer = u16::from_be_bytes([data[0], data[1]]);
+                }
+                (READ, 0x81, BYTE_DATA) => {
+                    data[0] = self.registers.get(&self.pointer).copied().unwrap_or(0);
+                }
+                (WRITE, 0x01, BYTE_DATA) => {
+                    self.registers.insert(self.pointer, data[0]);
+                    self.pointer += 1;
+                }
+                (WRITE, 0x03, BLOCK_DATA) => {
+                    for byte in &data[1..=data[0] as usize] {
+                        self.registers.insert(self.pointer, *byte);
+                        self.pointer += 1;
+                    }
+                }
+                _ => bail!("unexpected fixture transfer"),
+            }
+            Ok(())
+        }
+    }
+
+    fn motherboard() -> Ene {
+        let mut registers = BTreeMap::new();
+        for (i, byte) in b"AUMA0-E6K5-0106".iter().enumerate() {
+            registers.insert(REG_DEVICE_NAME + i as u16, *byte);
+        }
+        let mut cfg = [0u8; 64];
+        cfg[2] = 5;
+        cfg[3..6].copy_from_slice(&[3, 1, 1]);
+        cfg[0x1B..0x1E].copy_from_slice(&[0x85, 0x86, 0x91]);
+        for (i, byte) in cfg.iter().enumerate() {
+            registers.insert(REG_CONFIG_TABLE + i as u16, *byte);
+        }
+        let bus: SharedBus = Arc::new(FairMutex::new(Box::new(ConfigBus { pointer: 0, registers })));
+        Ene::open(bus, 0x4E, DeviceKind::Motherboard, "ROG STRIX B450-F GAMING".into()).unwrap()
+    }
+
+    pub(crate) fn motherboard_with_bus() -> (Ene, SharedBus) {
+        let board = motherboard();
+        let bus = board.bus.clone();
+        (board, bus)
+    }
+
+    #[test]
+    fn motherboard_exposes_both_rgb_headers_separately() {
+        let board = motherboard();
+        let zones: Vec<_> = board.zones().into_iter().map(|z| (z.name, z.leds)).collect();
+        assert_eq!(zones, vec![("Back I/O".into(), 3), ("RGB Header 1".into(), 1), ("RGB Header 2".into(), 1)]);
+        assert_eq!(board.led_count(), 5);
+        assert_eq!(board.rgb_headers(), vec![RgbHeader { number: 1, led_index: 3 }, RgbHeader { number: 2, led_index: 4 }]);
+    }
+
+    #[test]
+    #[ignore = "requires administrator privileges and PawnIO files; reads controller state without changing lighting"]
+    fn live_rgb_header_state_readonly() -> Result<()> {
+        use crate::bus::pawnio::Piix4;
+        anyhow::ensure!(crate::detect::board_name() == "ROG STRIX B450-F GAMING", "this check is for the B450-F only");
+        let bus: SharedBus = Arc::new(FairMutex::new(Box::new(Piix4::open(1)?)));
+        let board = Ene::open(bus, 0x4E, DeviceKind::Motherboard, "ROG STRIX B450-F GAMING".into())?;
+        println!("Controller={} LEDs={} Headers={:?}", board.version, board.led_count, board.rgb_headers);
+        let mut bus = board.bus.lock();
+        let cfg = (0..64).map(|i| read_reg(bus.as_mut(), board.addr, REG_CONFIG_TABLE + i)).collect::<Result<Vec<_>>>()?;
+        println!("Configuration={cfg:02X?}");
+        // ASUS SDK 2.03's Ec3572 backend exposes legacy channel metadata at
+        // 0x80C0 and selects Direct separately at 0x8020 + channel * 0x10.
+        // Read these without assuming that this firmware still uses them.
+        let legacy = (0..32).map(|i| read_reg(bus.as_mut(), board.addr, 0x80C0 + i)).collect::<Result<Vec<_>>>()?;
+        println!("ASUS SDK legacy configuration 0x80C0={legacy:02X?}");
+        for channel in 0..8u16 {
+            let base = REG_DIRECT + channel * 0x10;
+            let state = (0..4).map(|i| read_reg(bus.as_mut(), board.addr, base + i)).collect::<Result<Vec<_>>>()?;
+            println!("ASUS SDK channel {channel} controls 0x{base:04X}={state:02X?}");
+        }
+        for reg in [REG_DIRECT, REG_MODE, REG_SPEED, REG_DIRECTION] {
+            println!("Register 0x{reg:04X}=0x{:02X}", read_reg(bus.as_mut(), board.addr, reg)?);
+        }
+        for base in [board.direct_reg, board.effect_reg] {
+            for slot in 0..board.led_count {
+                let reg = base + slot as u16 * 3;
+                let r = read_reg(bus.as_mut(), board.addr, reg)?;
+                let b = read_reg(bus.as_mut(), board.addr, reg + 1)?;
+                let g = read_reg(bus.as_mut(), board.addr, reg + 2)?;
+                println!("Bank 0x{base:04X} slot {slot}: RGB({r},{g},{b})");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires administrator privileges, PawnIO files, an idle B450-F controller, and visual observation"]
+    fn live_rgb_header_direct_vs_static_and_restore() -> Result<()> {
+        use crate::bus::pawnio::Piix4;
+        anyhow::ensure!(crate::detect::board_name() == "ROG STRIX B450-F GAMING", "this check is for the B450-F only");
+        let bus: SharedBus = Arc::new(FairMutex::new(Box::new(Piix4::open(1)?)));
+        let board = Ene::open(bus, 0x4E, DeviceKind::Motherboard, "ROG STRIX B450-F GAMING".into())?;
+        anyhow::ensure!(board.version == "AUMA0-E6K5-0106" && board.rgb_headers.len() == 2 && board.led_count == 5, "unexpected controller configuration");
+        let read_bank = |base: u16| -> Result<Vec<Rgb>> {
+            let mut bus = board.bus.lock();
+            (0..board.led_count).map(|slot| {
+                let reg = base + slot as u16 * 3;
+                let r = read_reg(bus.as_mut(), board.addr, reg)?;
+                let b = read_reg(bus.as_mut(), board.addr, reg + 1)?;
+                let g = read_reg(bus.as_mut(), board.addr, reg + 2)?;
+                Ok(Rgb::new(r, g, b))
+            }).collect()
+        };
+        let original_direct = read_bank(board.direct_reg)?;
+        let original_effect = read_bank(board.effect_reg)?;
+        let sdk_channels = std::env::var_os("RGBIT_ASUS_CHANNEL_TEST").is_some();
+        let mut mode_regs = vec![REG_DIRECT, REG_MODE, REG_SPEED, REG_DIRECTION];
+        if sdk_channels {
+            let mut bus = board.bus.lock();
+            anyhow::ensure!(read_reg(bus.as_mut(), board.addr, 0x80C1)? == 5, "unexpected ASUS SDK channel count");
+            for channel in 0..5u16 {
+                anyhow::ensure!(read_reg(bus.as_mut(), board.addr, 0x80C8 + channel)? == 0x31, "unexpected ASUS SDK channel layout");
+                if channel != 0 {
+                    mode_regs.push(REG_DIRECT + channel * 0x10);
+                }
+            }
+        }
+        let original_mode = mode_regs.into_iter().map(|reg| {
+            read_reg(board.bus.lock().as_mut(), board.addr, reg).map(|value| (reg, value))
+        }).collect::<Result<Vec<_>>>()?;
+        let check = (|| -> Result<()> {
+            if sdk_channels {
+                for (name, color) in [
+                    ("RED", Rgb::new(255, 0, 0)),
+                    ("GREEN", Rgb::new(0, 255, 0)),
+                    ("BLUE", Rgb::new(0, 0, 255)),
+                ] {
+                    board.colors_to(board.direct_reg, &vec![color; board.led_count])?;
+                    for channel in 0..5u16 {
+                        board.write(REG_DIRECT + channel * 0x10, 1)?;
+                    }
+                    board.write(REG_APPLY, APPLY)?;
+                    anyhow::ensure!(read_bank(board.direct_reg)? == vec![color; board.led_count], "ASUS per-channel {name}: color register mismatch");
+                    println!("ASUS PER-CHANNEL DIRECT: motherboard and both headers {name}, hold 8 seconds. Observe fan LEDs.");
+                    std::thread::sleep(Duration::from_secs(8));
+                    let mut bus = board.bus.lock();
+                    for channel in 0..5u16 {
+                        anyhow::ensure!(read_reg(bus.as_mut(), board.addr, REG_DIRECT + channel * 0x10)? == 1, "ASUS per-channel enable changed");
+                    }
+                }
+                return Ok(());
+            }
+            if let Some(exe) = std::env::var_os("RGBIT_REFERENCE_EXE") {
+                use std::os::windows::process::CommandExt;
+                let config = std::env::var_os("RGBIT_REFERENCE_CONFIG").ok_or_else(|| anyhow::anyhow!("missing reference config"))?;
+                for (name, hex, color) in [
+                    ("RED", "FF0000", Rgb::new(255, 0, 0)),
+                    ("BLUE", "0000FF", Rgb::new(0, 0, 255)),
+                ] {
+                    let output = std::process::Command::new(&exe)
+                        .arg("--config").arg(&config)
+                        .args(["--noautoconnect", "--loglevel", "6", "--device", "ROG STRIX B450-F GAMING", "--mode", "Static", "--color", hex])
+                        .creation_flags(0x0800_0000)
+                        .output()?;
+                    anyhow::ensure!(output.status.success(), "OpenRGB reference command failed: {:?}", output.status);
+                    anyhow::ensure!(read_bank(board.effect_reg)? == vec![color; board.led_count], "OpenRGB did not write {name} to the controller");
+                    let mut bus = board.bus.lock();
+                    anyhow::ensure!(read_reg(bus.as_mut(), board.addr, REG_DIRECT)? == 0 && read_reg(bus.as_mut(), board.addr, REG_MODE)? == 1, "OpenRGB did not select hardware Static mode");
+                    drop(bus);
+                    println!("OFFICIAL OPENRGB: motherboard and both headers {name}, hold 10 seconds. Observe fan LEDs.");
+                    std::thread::sleep(Duration::from_secs(10));
+                }
+                return Ok(());
+            }
+            for (direct, label) in [(true, "DIRECT"), (false, "HARDWARE STATIC")] {
+                for (name, color) in [
+                    ("RED", Rgb::new(255, 0, 0)),
+                    ("GREEN", Rgb::new(0, 255, 0)),
+                    ("BLUE", Rgb::new(0, 0, 255)),
+                ] {
+                    let mut colors = original_direct.clone();
+                    for header in &board.rgb_headers {
+                        colors[header.led_index] = color;
+                    }
+                    let base = if direct { board.direct_reg } else { board.effect_reg };
+                    board.colors_to(base, &colors)?;
+                    if !direct {
+                        board.write(REG_MODE, 1)?;
+                        board.write(REG_SPEED, 2)?;
+                        board.write(REG_DIRECTION, 0)?;
+                    }
+                    board.write(REG_DIRECT, direct as u8)?;
+                    board.write(REG_APPLY, APPLY)?;
+                    anyhow::ensure!(read_bank(base)? == colors, "{label} {name}: color register mismatch");
+                    println!("{label}: both headers {name}, hold 6 seconds");
+                    std::thread::sleep(Duration::from_secs(6));
+                    anyhow::ensure!(read_bank(base)? == colors, "{label} {name}: colors were overwritten");
+                    let mut bus = board.bus.lock();
+                    anyhow::ensure!(read_reg(bus.as_mut(), board.addr, REG_DIRECT)? == direct as u8, "{label}: direct mode changed");
+                    if !direct {
+                        anyhow::ensure!(read_reg(bus.as_mut(), board.addr, REG_MODE)? == 1, "hardware static mode changed");
+                    }
+                }
+            }
+            Ok(())
+        })();
+        let restore = (|| -> Result<()> {
+            board.colors_to(board.direct_reg, &original_direct)?;
+            board.colors_to(board.effect_reg, &original_effect)?;
+            for &(reg, value) in &original_mode {
+                board.write(reg, value)?;
+            }
+            board.write(REG_APPLY, APPLY)?;
+            anyhow::ensure!(read_bank(board.direct_reg)? == original_direct, "direct bank restore failed");
+            anyhow::ensure!(read_bank(board.effect_reg)? == original_effect, "effect bank restore failed");
+            for &(reg, value) in &original_mode {
+                anyhow::ensure!(read_reg(board.bus.lock().as_mut(), board.addr, reg)? == value, "mode register restore failed");
+            }
+            Ok(())
+        })();
+        restore?;
+        println!("Both color banks and all original mode registers restored. Physical light response requires user observation.");
+        check
+    }
+
+    #[test]
+    #[ignore = "requires administrator privileges, PawnIO files, and the B450-F lighting controller idle"]
+    fn live_rgb_header_registers_roundtrip_and_restore() -> Result<()> {
+        use crate::bus::pawnio::Piix4;
+        anyhow::ensure!(crate::detect::board_name() == "ROG STRIX B450-F GAMING", "this check is for the B450-F only");
+        let bus: SharedBus = Arc::new(FairMutex::new(Box::new(Piix4::open(1)?)));
+        anyhow::ensure!(probe(bus.lock().as_mut(), 0x4E), "no ENE controller at port 1, address 0x4E");
+        let mut board = Ene::open(bus.clone(), 0x4E, DeviceKind::Motherboard, "ROG STRIX B450-F GAMING".into())?;
+        anyhow::ensure!(board.rgb_headers.len() == 2 && board.led_count == 5, "unexpected controller configuration");
+        let read_colors = |board: &Ene| -> Result<Vec<Rgb>> {
+            let mut bus = board.bus.lock();
+            (0..board.led_count).map(|i| {
+                let reg = board.direct_reg + (i * 3) as u16;
+                let r = read_reg(bus.as_mut(), board.addr, reg)?;
+                let b = read_reg(bus.as_mut(), board.addr, reg + 1)?;
+                let g = read_reg(bus.as_mut(), board.addr, reg + 2)?;
+                Ok(Rgb::new(r, g, b))
+            }).collect()
+        };
+        let was_direct = read_reg(board.bus.lock().as_mut(), board.addr, REG_DIRECT)? != 0;
+        let original_mode = [REG_MODE, REG_SPEED, REG_DIRECTION].into_iter().map(|reg| {
+            read_reg(board.bus.lock().as_mut(), board.addr, reg).map(|value| (reg, value))
+        }).collect::<Result<Vec<_>>>()?;
+        let original = read_colors(&board)?;
+        let device = Ene::open(bus, 0x4E, DeviceKind::Motherboard, board.name())?;
+        let (engine, worker) = crate::engine::Engine::with_test_device(Box::new(device));
+        let info = engine.devices().remove(0);
+        let wait_for_colors = |expected: &[Rgb]| -> Result<()> {
+            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            loop {
+                if read_colors(&board)? == expected {
+                    return Ok(());
+                }
+                if let Some(error) = info.last_error.lock().unwrap().as_ref() {
+                    bail!("motherboard worker: {error}");
+                }
+                anyhow::ensure!(std::time::Instant::now() < deadline, "RGB header registers did not match {expected:?}");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        let check = (|| -> Result<()> {
+            for (first, second) in [
+                (Rgb::new(255, 0, 0), Rgb::new(0, 0, 255)),
+                (Rgb::BLACK, Rgb::new(0, 255, 0)),
+                (Rgb::new(0, 0, 255), Rgb::BLACK),
+            ] {
+                let mut expected = original.clone();
+                expected[board.rgb_headers[0].led_index] = first;
+                expected[board.rgb_headers[1].led_index] = second;
+                engine.send(&info.id, crate::engine::Cmd::Board(crate::engine::BoardLighting {
+                    effect: Effect::Off,
+                    speed: 2,
+                    leds: Some(original.clone()),
+                    headers: board.rgb_headers.iter().zip([first, second]).map(|(header, color)| {
+                        crate::engine::HeaderLighting {
+                            led_index: header.led_index,
+                            effect: Effect::Static(color),
+                            speed: 2,
+                        }
+                    }).collect(),
+                }));
+                wait_for_colors(&expected)?;
+                anyhow::ensure!(read_reg(board.bus.lock().as_mut(), board.addr, REG_DIRECT)? == 1, "direct output mode not enabled");
+                println!("Live worker -> {}: header 1={first:?}, header 2={second:?}; onboard colors unchanged", board.version);
+                std::thread::sleep(Duration::from_secs(2));
+                wait_for_colors(&expected)?;
+            }
+            engine.send(&info.id, crate::engine::Cmd::Effect(Effect::Off, 0));
+            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            loop {
+                let mut bus = board.bus.lock();
+                if read_reg(bus.as_mut(), board.addr, REG_DIRECT)? == 0 && read_reg(bus.as_mut(), board.addr, REG_MODE)? == MODE_OFF {
+                    break;
+                }
+                drop(bus);
+                anyhow::ensure!(std::time::Instant::now() < deadline, "Lights off did not reach the controller");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            println!("Live Lights off command verified in controller mode registers");
+            Ok(())
+        })();
+        drop(engine);
+        let worker_stopped = worker.join();
+        let restore = (|| -> Result<()> {
+            board.colors_to(board.direct_reg, &original)?;
+            for &(reg, value) in &original_mode {
+                board.write(reg, value)?;
+            }
+            board.set_direct(was_direct)
+        })();
+        restore?;
+        anyhow::ensure!(read_colors(&board)? == original, "original RGB values were not restored");
+        anyhow::ensure!((read_reg(board.bus.lock().as_mut(), board.addr, REG_DIRECT)? != 0) == was_direct, "original mode was not restored");
+        for (reg, value) in original_mode {
+            anyhow::ensure!(read_reg(board.bus.lock().as_mut(), board.addr, reg)? == value, "original register 0x{reg:04X} was not restored");
+        }
+        println!("Original motherboard colors and mode restored");
+        anyhow::ensure!(worker_stopped.is_ok(), "motherboard worker panicked");
+        check
     }
 }
