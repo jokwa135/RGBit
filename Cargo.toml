@@ -1,23 +1,38 @@
 [package]
 name = "rgbit"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
-license = "GPL-2.0-or-later"
-description = "Small RGB controller for a fixed set of devices (protocols ported from OpenRGB)"
+license = "GPL-3.0-only"
+description = "Native Windows RGB, peripheral, and cooling controller with multi-protocol device discovery and custom wiring"
 
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
-tray-icon = "0.26"
+wry = "0.52"
+tao = "0.34"
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 libloading = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
+image = {version="0.25",default-features=false,features=["png"],optional=true}
 parking_lot = "0.12"
 cpal = "0.18"
+windows = { version = "0.62", features = [
+    "Devices_Bluetooth_Advertisement",
+    "Devices_Bluetooth_GenericAttributeProfile",
+    "Foundation_Collections",
+    "Storage_Streams",
+] }
+
 windows-sys = { version = "0.61", features = [
+    "Win32_Devices_Communication",
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Security",
+    "Win32_System_LibraryLoader",
     "Win32_System_Registry",
     "Win32_Media",
     "Win32_System_Threading",
@@ -26,11 +41,16 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [features]
-# Preview builds only: EFRAME_SCREENSHOT_TO=<file.png> saves a screenshot and exits.
-shots = ["eframe/__screenshot"]
+# Preview builds only: EFRAME_SCREENSHOT_TO=<file.png> captures settled layout and exits.
+shots = ["dep:image"]
+
+[workspace]
+members = ["ir-remote"]
+resolver = "2"
 
 [build-dependencies]
 embed-manifest = "1"
+winresource = "0.1"
 
 [profile.release]
 opt-level = "z"

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="cR" x1="20" y1="10" x2="108" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF3B50"/><stop offset="100%" stop-color="#D90429"/>
+    </linearGradient>
+    <linearGradient id="cG" x1="112" y1="36" x2="64" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#28F27D"/><stop offset="100%" stop-color="#07B84F"/>
+    </linearGradient>
+    <linearGradient id="cB" x1="16" y1="36" x2="64" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3BA2FF"/><stop offset="100%" stop-color="#1162EB"/>
+    </linearGradient>
+    <mask id="coreCut">
+      <rect x="0" y="0" width="128" height="128" fill="white"/>
+      <polygon points="64.00,42.50 82.62,53.25 82.62,74.75 64.00,85.50 45.38,74.75 45.38,53.25" fill="black"/>
+    </mask>
+  </defs>
+  <g mask="url(#coreCut)">
+    <polygon points="64.00,61.40 17.23,34.40 64.00,7.40 110.77,34.40" fill="url(#cR)"/>
+    <polygon points="66.25,65.30 113.02,38.30 113.02,92.30 66.25,119.30" fill="url(#cG)"/>
+    <polygon points="61.75,65.30 61.75,119.30 14.98,92.30 14.98,38.30" fill="url(#cB)"/>
+  </g>
+  <polygon points="64.00,48.80 77.16,56.40 77.16,71.60 64.00,79.20 50.84,71.60 50.84,56.40" fill="#FFFFFF"/>
+</svg>

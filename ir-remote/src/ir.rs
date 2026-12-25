@@ -25,21 +25,30 @@ pub struct IrButton {
 pub fn output_devices() -> Vec<String> {
     let host = cpal::default_host();
     host.output_devices()
-        .map(|it| it.filter_map(|d| d.description().ok().map(|x| x.name().to_string())).collect())
+        .map(|it| {
+            it.filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
 pub fn input_devices() -> Vec<String> {
     let host = cpal::default_host();
     host.input_devices()
-        .map(|it| it.filter_map(|d| d.description().ok().map(|x| x.name().to_string())).collect())
+        .map(|it| {
+            it.filter_map(|d| d.description().ok().map(|x| x.name().to_string()))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
 fn find(name: &str, output: bool) -> Result<cpal::Device> {
     let host = cpal::default_host();
-    let mut it: Box<dyn Iterator<Item = cpal::Device>> =
-        if output { Box::new(host.output_devices()?) } else { Box::new(host.input_devices()?) };
+    let mut it: Box<dyn Iterator<Item = cpal::Device>> = if output {
+        Box::new(host.output_devices()?)
+    } else {
+        Box::new(host.input_devices()?)
+    };
     it.find(|d| d.description().map(|x| x.name() == name).unwrap_or(false))
         .ok_or_else(|| anyhow!("audio device '{name}' not found (is the plug in?)"))
 }
@@ -49,19 +58,38 @@ pub fn output_info(name: &str) -> Result<String> {
     let d = find(name, true)?;
     let c = d.default_output_config()?;
     let rate = c.sample_rate();
-    let mode = if rate >= 96_000 { "38 kHz direct (1 or 2 LEDs)" } else { "19 kHz (needs 2 LEDs back-to-back)" };
+    let mode = if rate >= 96_000 {
+        "38 kHz direct (1 or 2 LEDs)"
+    } else {
+        "19 kHz (needs 2 LEDs back-to-back)"
+    };
     Ok(format!("{} Hz, {} channels: {mode}", rate, c.channels()))
 }
 
 /// Plays the given mark/space timings as IR. Blocks until done.
 pub fn send(device: &str, timings: &[u32]) -> Result<()> {
+    anyhow::ensure!(
+        !timings.is_empty()
+            && timings.len() <= 2048
+            && timings.iter().all(|v| *v > 0)
+            && timings.iter().map(|v| *v as u64).sum::<u64>() <= 5_000_000,
+        "IR signal exceeds safe limits"
+    );
     let d = find(device, true)?;
     let cfg = d.default_output_config()?;
     if cfg.sample_format() != cpal::SampleFormat::F32 {
-        bail!("output format {:?} not supported (expected 32-bit float)", cfg.sample_format());
+        bail!(
+            "output format {:?} not supported (expected 32-bit float)",
+            cfg.sample_format()
+        );
     }
     let rate = cfg.sample_rate() as f64;
     let channels = cfg.channels() as usize;
+    anyhow::ensure!(channels >= 2, "The IR cable requires a stereo output");
+    anyhow::ensure!(
+        rate >= 48_000.0,
+        "IR transmission requires an output of at least 48 kHz"
+    );
     // 5.1/7.1: use the rear pair (black jack). Stereo: front pair.
     let (left, right) = if channels >= 6 { (4, 5) } else { (0, 1) };
     let carrier = if rate >= 96_000.0 { 38_000.0 } else { 19_000.0 };
@@ -75,7 +103,11 @@ pub fn send(device: &str, timings: &[u32]) -> Result<()> {
         let n = (*us as f64 * rate / 1e6).round() as usize;
         for _ in 0..n {
             let v = if i % 2 == 0 {
-                if (t * carrier).fract() < 0.5 { 1.0 } else { -1.0 }
+                if (t * carrier).fract() < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                }
             } else {
                 0.0
             };
@@ -89,6 +121,8 @@ pub fn send(device: &str, timings: &[u32]) -> Result<()> {
     let wave = Arc::new(wave);
     let pos = Arc::new(Mutex::new(0usize));
     let (w, p) = (wave.clone(), pos.clone());
+    let stream_error = Arc::new(Mutex::new(None::<String>));
+    let callback_error = stream_error.clone();
     let stream = d.build_output_stream(
         cfg.config(),
         move |out: &mut [f32], _| {
@@ -105,13 +139,18 @@ pub fn send(device: &str, timings: &[u32]) -> Result<()> {
                 *i += 1;
             }
         },
-        |e| crate::engine::log_line(&format!("IR output error: {e}")),
+        move |e| {
+            *callback_error.lock().unwrap() = Some(e.to_string());
+        },
         None,
     )?;
     stream.play()?;
     let secs = total as f64 / rate + 0.15;
     std::thread::sleep(Duration::from_secs_f64(secs));
     drop(stream);
+    if let Some(error) = stream_error.lock().unwrap().as_ref() {
+        bail!("Audio output failed: {error}");
+    }
     Ok(())
 }
 
@@ -125,12 +164,17 @@ pub fn record(device: &str, secs: f32) -> Result<Vec<u32>> {
     let d = find(device, false)?;
     let cfg = d.default_input_config()?;
     if cfg.sample_format() != cpal::SampleFormat::F32 {
-        bail!("input format {:?} not supported (expected 32-bit float)", cfg.sample_format());
+        bail!(
+            "input format {:?} not supported (expected 32-bit float)",
+            cfg.sample_format()
+        );
     }
     let rate = cfg.sample_rate() as f64;
     let channels = cfg.channels() as usize;
     let buf = Arc::new(Mutex::new(Vec::<f32>::new()));
     let b = buf.clone();
+    let stream_error = Arc::new(Mutex::new(None::<String>));
+    let callback_error = stream_error.clone();
     let stream = d.build_input_stream(
         cfg.config(),
         move |data: &[f32], _| {
@@ -142,18 +186,27 @@ pub fn record(device: &str, secs: f32) -> Result<Vec<u32>> {
                 v.push(l - r);
             }
         },
-        |e| crate::engine::log_line(&format!("IR input error: {e}")),
+        move |e| {
+            *callback_error.lock().unwrap() = Some(e.to_string());
+        },
         None,
     )?;
     stream.play()?;
     std::thread::sleep(Duration::from_secs_f32(secs));
     drop(stream);
+    if let Some(error) = stream_error.lock().unwrap().as_ref() {
+        bail!("Audio recording failed: {error}");
+    }
     let samples = buf.lock().unwrap().clone();
     decode_envelope(&samples, rate)
 }
 
 /// Turn a recording into mark/space timings.
 fn decode_envelope(x: &[f32], rate: f64) -> Result<Vec<u32>> {
+    anyhow::ensure!(
+        x.iter().all(|v| v.is_finite()),
+        "Audio recording contains invalid samples"
+    );
     if x.len() < 100 {
         bail!("nothing recorded");
     }
@@ -240,12 +293,21 @@ pub fn describe(t: &[u32]) -> String {
                 return format!("{} pulses (raw)", t.len());
             }
         }
-        let (a, na, c, nc) = (bits & 0xFF, (bits >> 8) & 0xFF, (bits >> 16) & 0xFF, (bits >> 24) & 0xFF);
+        let (a, na, c, nc) = (
+            bits & 0xFF,
+            (bits >> 8) & 0xFF,
+            (bits >> 16) & 0xFF,
+            (bits >> 24) & 0xFF,
+        );
         let ok = c ^ nc == 0xFF;
         return format!(
             "NEC address 0x{:02X}{}, command 0x{c:02X}{}",
             a,
-            if a ^ na == 0xFF { String::new() } else { format!("{na:02X}") },
+            if a ^ na == 0xFF {
+                String::new()
+            } else {
+                format!("{na:02X}")
+            },
             if ok { "" } else { " (check failed)" }
         );
     }

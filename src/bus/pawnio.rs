@@ -1,5 +1,6 @@
-//! PawnIO (signed kernel driver) access: SMBus via SmbusPIIX4.bin, Super I/O via LpcIO.bin.
-//! PawnIOLib.dll and the .bin modules are loaded from the app's own folder.
+//! PawnIO (signed kernel driver) access: SMBus via SmbusPIIX4.bin / SmbusI801.bin,
+//! Super I/O via LpcIO.bin. PawnIOLib.dll and the .bin modules are loaded from the
+//! app's own folder.
 
 use super::{SmBus, SmbusData};
 use anyhow::{anyhow, bail, Context, Result};
@@ -148,6 +149,7 @@ pub struct Piix4 {
     port: u8,
     mutex: Arc<Mutex>,
     pub pci_vendor: u16,
+    #[allow(dead_code)]
     pub pci_device: u16,
     pub pci_sub_vendor: u16,
 }
@@ -178,6 +180,83 @@ impl Piix4 {
 impl SmBus for Piix4 {
     fn name(&self) -> String {
         format!("PIIX4 port {}", self.port)
+    }
+
+    fn xfer(&mut self, addr: u8, rw: u8, cmd: u8, size: u8, data: &mut SmbusData) -> Result<()> {
+        let mut input = [0u64; 9];
+        input[0] = addr as u64;
+        input[1] = rw as u64;
+        input[2] = cmd as u64;
+        input[3] = size as u64;
+        let mut packed = [0u8; 40];
+        packed[..34].copy_from_slice(data);
+        for i in 0..5 {
+            input[4 + i] = u64::from_le_bytes(packed[i * 8..i * 8 + 8].try_into().unwrap());
+        }
+        let out = {
+            let _g = self.mutex.lock();
+            self.module.exec("ioctl_smbus_xfer", &input, 5)?
+        };
+        let mut unpacked = [0u8; 40];
+        for (i, v) in out.iter().enumerate() {
+            unpacked[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
+        }
+        data.copy_from_slice(&unpacked[..34]);
+        Ok(())
+    }
+}
+
+/// Intel ICH/PCH I801 SMBus host controller via PawnIO's `SmbusI801.bin`.
+///
+/// Shares the `Global\Access_SMBUS.HTP.Method` mutex and uses the same 9-input / 5-output
+/// `ioctl_smbus_xfer` layout as `Piix4` (`addr, rw, cmd, size, data[34]`), without a
+/// separate port-selection ioctl.
+pub struct I801 {
+    module: Module,
+    mutex: Arc<Mutex>,
+    #[allow(dead_code)]
+    pub pci_vendor: u16,
+    #[allow(dead_code)]
+    pub pci_device: u16,
+    #[allow(dead_code)]
+    pub pci_sub_vendor: u16,
+}
+
+impl I801 {
+    pub fn open() -> Result<Self> {
+        let module = Module::load("SmbusI801.bin")?;
+        let mutex = Arc::new(Mutex::new());
+        let _ = module.exec("ioctl_set_sleep_mode", &[1], 0);
+        // PawnIO's SmbusI801 exposes `ioctl_identity` with 0 inputs (some revisions accept
+        // a dummy input cell like SmbusPIIX4). Treat identity lookup as optional so opening
+        // does not fail if a module build omits or changes it.
+        let (pci_vendor, pci_device, pci_sub_vendor) = {
+            let _g = mutex.lock();
+            match module
+                .exec("ioctl_identity", &[], 3)
+                .or_else(|_| module.exec("ioctl_identity", &[0], 3))
+            {
+                Ok(id) if id.len() >= 3 => (
+                    (id[2] & 0xFFFF) as u16,
+                    ((id[2] >> 16) & 0xFFFF) as u16,
+                    ((id[2] >> 32) & 0xFFFF) as u16,
+                ),
+                _ => (0, 0, 0),
+            }
+        };
+        Ok(Self {
+            module,
+            mutex,
+            pci_vendor,
+            pci_device,
+            pci_sub_vendor,
+        })
+    }
+}
+
+impl SmBus for I801 {
+    fn name(&self) -> String {
+        "Intel I801".to_string()
     }
 
     fn xfer(&mut self, addr: u8, rw: u8, cmd: u8, size: u8, data: &mut SmbusData) -> Result<()> {

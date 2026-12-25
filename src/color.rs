@@ -34,6 +34,16 @@ impl Rgb {
         let f = |c: u8| ((c as f32) * k).round().clamp(0.0, 255.0) as u8;
         Self::new(f(self.r), f(self.g), f(self.b))
     }
+
+    /// Increase output without clipping one channel and changing the hue.
+    pub fn brightness(self, level: f32) -> Self {
+        let peak = self.r.max(self.g).max(self.b);
+        if peak == 0 {
+            return self;
+        }
+        let level = if level.is_finite() { level.clamp(0.0, 2.0) } else { 1.0 };
+        self.scale(level.min(255.0 / peak as f32))
+    }
 }
 
 /// Per-LED colour correction: each channel is multiplied by its gain (0.0..=1.0).

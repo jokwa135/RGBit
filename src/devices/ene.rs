@@ -1,7 +1,7 @@
 //! ENE (ASUS Aura) SMBus lighting controllers: motherboard, RAM sticks and ASUS GPUs.
 //! Ported from OpenRGB ENESMBusController / ENESMBusControllerDetect.
 
-use super::{DeviceKind, Effect, RgbDevice, RgbHeader, Speed, Zone};
+use super::{DeviceCapabilities, DeviceKind, Effect, RgbDevice, RgbHeader, Speed, Transport, Zone};
 use crate::bus::SmBus;
 use crate::color::Rgb;
 use anyhow::{bail, Result};
@@ -248,8 +248,43 @@ impl RgbDevice for Ene {
     fn name(&self) -> String {
         self.name.clone()
     }
+    fn brand(&self) -> String {
+        let inferred = super::vendors::infer_brand_from_name(&self.name);
+        if inferred != "Generic" {
+            inferred
+        } else if self.kind == DeviceKind::Gpu {
+            "NVIDIA".into()
+        } else {
+            "ASUS".into()
+        }
+    }
+    fn transport(&self) -> Transport {
+        if self.kind == DeviceKind::Gpu {
+            Transport::NvApi
+        } else {
+            Transport::SmBus
+        }
+    }
+    fn model_key(&self) -> Option<String> {
+        let u = self.name.to_ascii_uppercase();
+        if self.kind == DeviceKind::Motherboard && u.contains("B450-F") {
+            Some("b450f".into())
+        } else if self.kind == DeviceKind::Gpu && u.contains("STRIX") {
+            Some("rtx3060".into())
+        } else {
+            None
+        }
+    }
     fn kind(&self) -> DeviceKind {
         self.kind
+    }
+    fn capabilities(&self) -> DeviceCapabilities {
+        DeviceCapabilities {
+            direct_rgb: true,
+            hardware_effects: true,
+            identify_blink: true,
+            ..Default::default()
+        }
     }
     fn zones(&self) -> Vec<Zone> {
         self.zones.clone()
@@ -276,6 +311,15 @@ impl RgbDevice for Ene {
             Effect::Breathing(c) => (MODE_BREATHING, Some(c)),
             Effect::Spectrum => (MODE_SPECTRUM, None),
             Effect::Wave => (MODE_RAINBOW, None),
+            // No hardware mode: the engine animates these; hold the base colour.
+            other @ (Effect::Strobe(_)
+            | Effect::Jump
+            | Effect::Fade
+            | Effect::StarryNight(_)
+            | Effect::Comet(_)
+            | Effect::FlashDash(_)) => {
+                return self.set_leds(&vec![other.still_color(); self.led_count])
+            }
         };
         if let Some(c) = color {
             self.colors_to(self.effect_reg, &vec![c; self.led_count])?;
@@ -578,6 +622,7 @@ pub(crate) mod tests {
                 expected[board.rgb_headers[1].led_index] = second;
                 engine.send(&info.id, crate::engine::Cmd::Board(crate::engine::BoardLighting {
                     effect: Effect::Off,
+                    brightness: 1.0,
                     speed: 2,
                     leds: Some(original.clone()),
                     headers: board.rgb_headers.iter().zip([first, second]).map(|(header, color)| {

@@ -2,7 +2,7 @@
 //! Protocol from OpenRGB AsusAuraTUFKeyboardController; key codes and the
 //! 20 ms per-packet pacing were verified on the real keyboard.
 
-use super::{DeviceKind, Effect, RgbDevice, Speed, Zone};
+use super::{DeviceCapabilities, DeviceKind, Effect, RgbDevice, Speed, Transport, Zone};
 use crate::color::{Gain, Rgb};
 use anyhow::{anyhow, Result};
 use std::collections::HashMap;
@@ -126,14 +126,37 @@ fn kb_speed(s: Speed) -> u8 {
 }
 
 impl RgbDevice for Falchion {
+    fn peripheral(&mut self, action: &super::peripheral::Action) -> Result<super::peripheral::Snapshot> {
+        super::peripheral::execute(&self.dev, true, action)
+    }
     fn id(&self) -> String {
         format!("falchion-ace-{}", self.serial)
     }
     fn name(&self) -> String {
         "ROG Falchion Ace".into()
     }
+    fn brand(&self) -> String {
+        "ASUS ROG".into()
+    }
+    fn transport(&self) -> Transport {
+        Transport::UsbHid
+    }
+    fn model_key(&self) -> Option<String> {
+        Some("falchion_ace".into())
+    }
     fn kind(&self) -> DeviceKind {
         DeviceKind::Keyboard
+    }
+    fn capabilities(&self) -> DeviceCapabilities {
+        DeviceCapabilities {
+            direct_rgb: true,
+            hardware_effects: true,
+            per_key: true,
+            key_remap: true,
+            native_lighting: true,
+            identify_blink: true,
+            ..Default::default()
+        }
     }
     fn zones(&self) -> Vec<Zone> {
         vec![Zone { name: "Keys".into(), leds: self.codes.len() }]
@@ -165,6 +188,14 @@ impl RgbDevice for Falchion {
             Effect::Breathing(c) => (1u8, Some(c)),
             Effect::Spectrum => (2, None),
             Effect::Wave => (4, None),
+            other @ (Effect::Strobe(_)
+            | Effect::Jump
+            | Effect::Fade
+            | Effect::StarryNight(_)
+            | Effect::Comet(_)
+            | Effect::FlashDash(_)) => {
+                return self.set_leds(&vec![other.still_color(); self.codes.len()])
+            }
         };
         // 51 2C mode 00 speed brightness color_mode direction 02 ...
         let mut body = vec![0x51, 0x2C, mode, 0x00, kb_speed(speed), 100, 0x00, 0x00, 0x02];
