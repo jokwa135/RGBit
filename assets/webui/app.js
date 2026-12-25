@@ -1469,15 +1469,22 @@
     const lvl = (ledLvl ?? 1).toFixed(2);
     const k = String(kindKey || 'accessory').toLowerCase();
     const st = `--led-col:${c};--led-lvl:${lvl};`;
+    const defs = `<defs>
+      <linearGradient id="hw-metal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--surface-2)"/>
+        <stop offset="100%" stop-color="var(--surface)"/>
+      </linearGradient>
+    </defs>`;
     let inner = '';
     if (k === 'keyboard') {
       inner = `
-        <rect class="hw-svg-body" x="14" y="34" width="212" height="72" rx="7"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="14" y="34" width="212" height="72" rx="7"/>
+        <line x1="22" y1="36" x2="218" y2="36" stroke="var(--seam-hi)" stroke-opacity="0.55" stroke-width="1"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="20" y="96" width="200" height="4" rx="2"/>
         ${[0,1,2,3].map(r => [0,1,2,3,4,5,6,7,8,9,10,11].map(i => `<rect class="hw-svg-glow ${fxCls}" style="${st}" x="${24 + i * 16}" y="${43 + r * 12}" width="12" height="8" rx="1.5"/>`).join('')).join('')}`;
     } else if (k === 'mouse') {
       inner = `
-        <rect class="hw-svg-body" x="88" y="14" width="64" height="104" rx="30"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="88" y="14" width="64" height="104" rx="30"/>
         <line class="hw-svg-line" x1="120" y1="14" x2="120" y2="54"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="116" y="28" width="8" height="20" rx="4"/>
         <circle class="hw-svg-glow ${fxCls}" style="${st}" cx="120" cy="84" r="9"/>
@@ -1485,13 +1492,13 @@
     } else if (k === 'headset') {
       inner = `
         <path class="hw-svg-line" d="M62 66 A58 54 0 0 1 178 66" stroke-width="6"/>
-        <rect class="hw-svg-body" x="48" y="58" width="26" height="48" rx="11"/>
-        <rect class="hw-svg-body" x="166" y="58" width="26" height="48" rx="11"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="48" y="58" width="26" height="48" rx="11"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="166" y="58" width="26" height="48" rx="11"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="53" y="68" width="6" height="28" rx="3"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="181" y="68" width="6" height="28" rx="3"/>`;
     } else if (k === 'gpu') {
       inner = `
-        <rect class="hw-svg-body" x="18" y="34" width="204" height="68" rx="6"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="18" y="34" width="204" height="68" rx="6"/>
         <circle class="hw-svg-detail" cx="68" cy="68" r="22"/>
         <circle class="hw-svg-detail" cx="120" cy="68" r="22"/>
         <circle class="hw-svg-detail" cx="172" cy="68" r="22"/>
@@ -1499,7 +1506,7 @@
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="24" y="93" width="192" height="4" rx="2"/>`;
     } else if (k === 'motherboard') {
       inner = `
-        <rect class="hw-svg-body" x="62" y="12" width="116" height="108" rx="6"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="62" y="12" width="116" height="108" rx="6"/>
         <rect class="hw-svg-detail" x="94" y="34" width="38" height="38" rx="4"/>
         <rect class="hw-svg-detail" x="142" y="26" width="22" height="54" rx="2"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="68" y="20" width="10" height="44" rx="3"/>
@@ -1507,26 +1514,26 @@
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="74" y="106" width="44" height="4" rx="2"/>`;
     } else if (k === 'ram') {
       inner = [0,1,2,3].map(i => `
-        <rect class="hw-svg-body" x="${66 + i * 30}" y="18" width="20" height="96" rx="3"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="${66 + i * 30}" y="18" width="20" height="96" rx="3"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="${69 + i * 30}" y="22" width="14" height="20" rx="2"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="${69 + i * 30}" y="46" width="14" height="58" rx="2"/>`).join('');
     } else if (k === 'fan') {
       inner = `
-        <rect class="hw-svg-body" x="66" y="12" width="108" height="108" rx="14"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="66" y="12" width="108" height="108" rx="14"/>
         <circle class="hw-svg-detail" cx="120" cy="66" r="42"/>
         <circle class="hw-svg-glow ${fxCls}" style="${st}" cx="120" cy="66" r="40" fill-opacity="0.22"/>
         <circle class="hw-svg-glow ${fxCls}" style="${st}" cx="120" cy="66" r="14"/>`;
     } else if (k === 'lightstrip' || k === 'strip') {
       inner = `
-        <rect class="hw-svg-body" x="14" y="54" width="212" height="24" rx="12"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="14" y="54" width="212" height="24" rx="12"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="22" y="61" width="196" height="10" rx="5"/>`;
     } else {
       inner = `
-        <rect class="hw-svg-body" x="52" y="28" width="136" height="76" rx="10"/>
+        <rect class="hw-svg-body" fill="url(#hw-metal)" x="52" y="28" width="136" height="76" rx="10"/>
         <rect class="hw-svg-detail" x="66" y="42" width="108" height="36" rx="4"/>
         <rect class="hw-svg-glow ${fxCls}" style="${st}" x="66" y="88" width="108" height="6" rx="3"/>`;
     }
-    return `<div class="hw-svg-unit"><svg class="hw-svg-frame" viewBox="0 0 240 132">${inner}</svg></div>`;
+    return `<div class="hw-svg-unit"><svg class="hw-svg-frame" viewBox="0 0 240 132">${defs}${inner}</svg></div>`;
   }
 
   function renderDeviceVisual(dev, col, fxCls, ledLvl) {
@@ -1565,6 +1572,12 @@
       if (dev.model_key === 'b450f') return layer('/asus/b450f_base.png', '/asus/b450f_leds_mask.png', 'tall-cutout', dev.name);
       if (dev.model_key === 'tridentz') return layer('/asus/tridentz_card.png', '/asus/tridentz_leds_mask.png', 'tall-cutout diffuser-blend', dev.name);
       if (dev.model_key === 'tuf_h3') return `<div class="hw-unit tall-cutout"><img class="hw-base" src="/asus/tuf_h3_card.png" alt="${esc(dev.name)}" /></div>`;
+      if (dev.model_key === 'light_strip' || dev.kind === 'LightStrip') {
+        return layer('/asus/light_strip_card.png', '/asus/light_strip_leds_mask.png', 'diffuser-blend', dev.name);
+      }
+    }
+    if (dev.visual === 'strip') {
+      return layer('/asus/light_strip_card.png', '/asus/light_strip_leds_mask.png', 'diffuser-blend', dev.name);
     }
     return renderVectorHardware(dev.visual && dev.visual !== 'auto' ? dev.visual : dev.kind, col, fxCls, ledLvl);
   }
@@ -1821,17 +1834,22 @@
     const kbDev = (state.devices || []).find(d => d.capabilities && d.capabilities.key_remap);
     const mouseDev = (state.devices || []).find(d => d.capabilities && d.capabilities.mouse_buttons);
     const totalMs = ui.macroSteps.reduce((acc, s) => acc + (s.delay_ms || 0), 0);
+    const icoPlus = '<svg class="btn-ico" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 3v10M3 8h10"/></svg>';
+    const icoPlay = '<svg class="btn-ico" viewBox="0 0 16 16"><path fill="currentColor" d="M4.2 2.8v10.4L12.8 8z"/></svg>';
+    const icoClose = '<svg class="btn-ico" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8"/></svg>';
+    const icoDown = '<svg class="ico-10" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 2v8M3 7l3 3 3-3"/></svg>';
+    const icoUp = '<svg class="ico-10" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M6 10V2M3 5l3-3 3 3"/></svg>';
 
     ws.innerHTML = `
       <header class="ws-header">
         <div class="ws-title-group">
           <img class="ws-brand-logo" src="/asus/icn_macro.svg" alt="" style="filter:var(--ico-filter);height:16px;" />
           <h1 class="ws-title">Macros</h1>
-          <span class="ws-meta">${plural(macros.length, 'saved macro')}</span>
+          <span class="ws-meta">${plural(macros.length, 'macro')}</span>
         </div>
         <div class="ws-actions">
-          <button id="macro-new" class="btn sm ghost" type="button">+ New</button>
-          <button id="macro-save" class="btn sm primary" type="button" ${!ui.macroName.trim() || ui.macroSteps.length === 0 ? 'disabled' : ''}>Save Macro</button>
+          <button id="macro-new" class="btn sm ghost" type="button">${icoPlus}<span>New</span></button>
+          <button id="macro-save" class="btn sm primary" type="button" ${!ui.macroName.trim() || ui.macroSteps.length === 0 ? 'disabled' : ''}>Save</button>
         </div>
       </header>
 
@@ -1842,72 +1860,54 @@
             const active = ui.selectedMacroId === m.id;
             return `<button class="macro-item ${active ? 'active' : ''}" data-pick-macro="${esc(m.id)}" type="button">
               <div style="min-width:0;">
-                <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</div>
-                <div class="muted" style="font-size:11px;margin-top:1px;">${plural(m.steps.length, 'event')}</div>
+                <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</div>
+                <div class="muted" style="font-size:10.5px;margin-top:1px;">${plural(m.steps.length, 'event')}</div>
               </div>
-              <span class="btn ghost icon-btn macro-item-del" data-del-macro="${esc(m.id)}" title="Delete macro">×</span>
+              <span class="btn ghost icon-btn macro-item-del" data-del-macro="${esc(m.id)}" title="Delete">${icoClose}</span>
             </button>`;
-          }).join('') || `
-            <div class="macro-empty">
-              <img class="macro-empty-ico" src="/asus/icn_macro.svg" alt="" />
-              <div class="macro-empty-title">No Saved Macros</div>
-              <div class="macro-empty-sub">Record keys or compose a sequence on the right, then click Save Macro.</div>
-            </div>`}
+          }).join('') || '<div class="macro-empty-min">No Macros</div>'}
         </aside>
 
         <div class="macro-editor">
-          <div class="macro-hero">
-            <div class="macro-hero-top">
-              <div class="macro-title-wrap">
-                <input id="macro-name" class="macro-title-input" placeholder="Untitled Macro" value="${esc(ui.macroName)}" aria-label="Macro name" />
-                <span class="mono muted" style="font-size:11px;">${ui.macroSteps.length}/60 events · ${totalMs} ms total</span>
-              </div>
-              <div class="row" style="gap:8px;flex-shrink:0;">
-                <button id="macro-rec" class="btn sm ${ui.recording ? 'recording' : ''}" type="button"><span class="rec-dot"></span>${ui.recording ? 'Stop Recording' : 'Record Keys'}</button>
-                <button id="macro-preview" class="btn sm" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>▶ Preview</button>
-                <button id="macro-clear" class="btn sm ghost" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>Clear</button>
-              </div>
+          <div class="macro-head">
+            <div class="macro-title-wrap">
+              <input id="macro-name" class="macro-title-input" placeholder="Macro Name" value="${esc(ui.macroName)}" aria-label="Macro name" />
+              <span class="mono muted" style="font-size:11px;">${ui.macroSteps.length}/60 · ${totalMs} ms</span>
             </div>
-
-            <div class="macro-composer">
-              <span class="sec-label" style="margin:0 2px 0 4px;">Insert</span>
-              <select id="macro-add-key" class="select sm" style="width:146px;" aria-label="Key to insert">
-                ${[...KB_KEYS, ...KB_MEDIA].map(([c, n]) => `<option value="${c}" ${c === ui.macroAddKey ? 'selected' : ''}>${esc(n)}</option>`).join('')}
-              </select>
-              <label class="delay-pill" title="Delay after event in milliseconds">
-                <input id="macro-add-delay" type="number" min="0" max="5000" step="5" value="${ui.macroAddDelay}" aria-label="Delay in ms" />
-                <span>ms</span>
-              </label>
-              <div class="seg" role="group" aria-label="Insert event type">
-                <button id="macro-tap" class="seg-btn" type="button">+ Tap</button>
-                <button id="macro-down" class="seg-btn" type="button">+ Down</button>
-                <button id="macro-up" class="seg-btn" type="button">+ Up</button>
-              </div>
-              <label class="switch" style="margin-inline-start:auto;">
-                <input id="macro-fixed" type="checkbox" ${ui.macroFixedDelay ? 'checked' : ''} />
-                <span class="switch-track"></span>
-                <span>Fixed ${ui.macroAddDelay}ms</span>
-              </label>
+            <div class="row" style="gap:6px;flex-shrink:0;">
+              <button id="macro-rec" class="btn sm ${ui.recording ? 'recording' : ''}" type="button"><span class="rec-dot"></span><span>${ui.recording ? 'Stop' : 'Record'}</span></button>
+              <button id="macro-preview" class="btn sm" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>${icoPlay}<span>Play</span></button>
+              <button id="macro-clear" class="btn sm ghost" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>Clear</button>
             </div>
           </div>
 
+          <div class="macro-composer">
+            <span class="sec-label" style="margin:0;">Key</span>
+            <select id="macro-add-key" class="select sm" style="width:94px;" aria-label="Key">
+              ${[...KB_KEYS, ...KB_MEDIA].map(([c, n]) => `<option value="${c}" ${c === ui.macroAddKey ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+            </select>
+            <label class="delay-pill">
+              <input id="macro-add-delay" type="number" min="0" max="5000" step="5" value="${ui.macroAddDelay}" aria-label="Delay" />
+              <span>ms</span>
+            </label>
+            <div class="seg" role="group" aria-label="Insert event">
+              <button id="macro-tap" class="seg-btn" type="button">Tap</button>
+              <button id="macro-down" class="seg-btn" type="button">Down</button>
+              <button id="macro-up" class="seg-btn" type="button">Up</button>
+            </div>
+            <label class="switch" style="margin-inline-start:auto;">
+              <input id="macro-fixed" type="checkbox" ${ui.macroFixedDelay ? 'checked' : ''} />
+              <span class="switch-track"></span>
+              <span>Fixed</span>
+            </label>
+          </div>
+
           ${ui.macroSteps.length > 0 ? `
-            <div class="macro-timeline-card">
-              <div class="row-between" style="margin-bottom:7px;">
-                <span class="sec-label" style="margin:0;">Timing Timeline</span>
-                <span class="mono muted" style="font-size:10.5px;">${totalMs} ms</span>
-              </div>
-              <div class="macro-track">
-                ${ui.macroSteps.map((st, idx) => {
-                  const weight = Math.max(12, (st.delay_ms || 15));
-                  return `<div class="macro-seg ${st.press ? 'down' : 'up'}" data-tl-idx="${idx}" style="flex:${weight} 1 0;" title="${st.press ? 'DOWN' : 'UP'} ${esc(kbKeyName(st.key))} (${st.delay_ms}ms)">${st.press ? '↓' : '↑'}${esc(kbKeyName(st.key))}</div>`;
-                }).join('')}
-              </div>
-              <div class="macro-ruler">
-                <span>0 ms</span>
-                <span>${Math.round(totalMs / 2)} ms</span>
-                <span>${totalMs} ms</span>
-              </div>
+            <div class="macro-bar-track">
+              ${ui.macroSteps.map((st, idx) => {
+                const weight = Math.max(10, st.delay_ms || 15);
+                return `<div class="macro-bar-seg ${st.press ? 'down' : 'up'}" data-tl-idx="${idx}" style="flex:${weight} 1 0;" title="${st.press ? 'Down' : 'Up'} ${esc(kbKeyName(st.key))} (${st.delay_ms} ms)"></div>`;
+              }).join('')}
             </div>` : ''}
 
           <div class="step-table">
@@ -1916,55 +1916,45 @@
             </div>
             ${ui.macroSteps.map((st, idx) => `
               <div class="step-row" data-step-row="${idx}">
-                <span class="mono muted" style="font-size:11.5px;">${idx + 1}</span>
-                <span class="dir-pill ${st.press ? 'down' : 'up'}">${st.press ? 'DOWN' : 'UP'}</span>
-                <span style="font-weight:600;">${esc(kbKeyName(st.key))}</span>
+                <span class="mono muted" style="font-size:11px;">${idx + 1}</span>
+                <span class="dir-pill ${st.press ? 'down' : 'up'}">${st.press ? icoDown : icoUp}<span>${st.press ? 'Down' : 'Up'}</span></span>
+                <span><span class="key-chip">${esc(kbKeyName(st.key))}</span></span>
                 <div class="row" style="gap:4px;justify-content:flex-end;flex-wrap:nowrap;">
                   <input class="step-delay-inp" data-step-delay="${idx}" type="number" min="0" max="5000" step="5" value="${st.delay_ms}" aria-label="Step ${idx + 1} delay" />
                   <span class="mono muted" style="font-size:10.5px;">ms</span>
                 </div>
-                <button class="btn ghost icon-btn step-rm-btn" data-step-rm="${idx}" type="button" title="Remove step">×</button>
-              </div>`).join('') || '<div class="muted" style="padding:32px;text-align:center;font-size:12.5px;">Click Record Keys and type on your keyboard, or insert events from the bar above.</div>'}
-          </div>
-
-          <div class="macro-dock">
-            <div class="sec-label" style="margin-bottom:8px;">Hardware Assignment</div>
-            <div class="hw-bind-grid">
-              ${kbDev ? `
-                <div class="hw-bind-card">
-                  <div class="hw-bind-head">
-                    <div class="row" style="gap:7px;">
-                      ${renderBrandBadge(kbDev.brand, false)}
-                      <span class="hw-bind-name">${esc(kbDev.name)}</span>
-                    </div>
-                    <span class="hw-bind-sub">Onboard flash</span>
-                  </div>
-                  <div class="hw-bind-row">
-                    <select id="macro-kb-key" class="select sm" style="flex:1;min-width:0;">
-                      ${FALCHION_KEYS.filter(k => k.r > 0).map(k => `<option value="${k.r}" ${k.r === ui.macroBindKbKey ? 'selected' : ''}>Key: ${esc(k.l)}</option>`).join('')}
-                    </select>
-                    <button id="macro-flash-kb" class="btn sm" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>Write Flash</button>
-                  </div>
-                </div>` : ''}
-              ${mouseDev ? `
-                <div class="hw-bind-card">
-                  <div class="hw-bind-head">
-                    <div class="row" style="gap:7px;">
-                      ${renderBrandBadge(mouseDev.brand, false)}
-                      <span class="hw-bind-name">${esc(mouseDev.name)}</span>
-                    </div>
-                    <span class="hw-bind-sub">F14-F20 trigger</span>
-                  </div>
-                  <div class="hw-bind-row">
-                    <select id="macro-ms-slot" class="select sm" style="flex:1;min-width:0;">
-                      ${MOUSE_SLOTS.filter(s => s.slot !== 0).map(s => `<option value="${s.slot}" ${s.slot === ui.macroBindMouseSlot ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
-                    </select>
-                    <button id="macro-bind-ms" class="btn sm" type="button" ${!ui.selectedMacroId ? 'disabled' : ''}>Bind Button</button>
-                  </div>
-                </div>` : ''}
-            </div>
+                <button class="btn ghost icon-btn step-rm-btn" data-step-rm="${idx}" type="button" title="Remove">${icoClose}</button>
+              </div>`).join('') || '<div class="macro-empty-min">No Events</div>'}
           </div>
         </div>
+
+        <aside class="inspector-pane" aria-label="Assign macro">
+          <div class="sec-label" style="margin:0;">Assign</div>
+          ${kbDev ? `
+            <div class="col" style="gap:8px;">
+              <div class="row-between">
+                <span class="obj-title" style="font-size:13px;">${esc(kbDev.name)}</span>
+                ${renderBrandBadge(kbDev.brand, false)}
+              </div>
+              <select id="macro-kb-key" class="select sm full">
+                ${FALCHION_KEYS.filter(k => k.r > 0).map(k => `<option value="${k.r}" ${k.r === ui.macroBindKbKey ? 'selected' : ''}>${esc(k.l)}</option>`).join('')}
+              </select>
+              <button id="macro-flash-kb" class="btn sm primary full" type="button" ${ui.macroSteps.length === 0 ? 'disabled' : ''}>Assign Key</button>
+            </div>` : ''}
+          ${kbDev && mouseDev ? '<div class="divider"></div>' : ''}
+          ${mouseDev ? `
+            <div class="col" style="gap:8px;">
+              <div class="row-between">
+                <span class="obj-title" style="font-size:13px;">${esc(mouseDev.name)}</span>
+                ${renderBrandBadge(mouseDev.brand, false)}
+              </div>
+              <select id="macro-ms-slot" class="select sm full">
+                ${MOUSE_SLOTS.filter(s => s.slot !== 0).map(s => `<option value="${s.slot}" ${s.slot === ui.macroBindMouseSlot ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+              </select>
+              <button id="macro-bind-ms" class="btn sm primary full" type="button" ${!ui.selectedMacroId ? 'disabled' : ''}>Assign Button</button>
+            </div>` : ''}
+          ${!kbDev && !mouseDev ? '<div class="macro-empty-min">No Devices</div>' : ''}
+        </aside>
       </div>
     `;
 
@@ -2110,8 +2100,8 @@
         <div class="split-body">
           <div class="studio-col">
             <div class="studio-bar">
-              <span class="sec-title">Select a key to remap or assign a macro</span>
-              <span class="tag accent">Key: ${esc(kbKeyName(ui.kbSource))}</span>
+              <span class="sec-title">Key Map</span>
+              <span class="tag accent">${esc(kbKeyName(ui.kbSource))}</span>
             </div>
             <div class="studio-stage">
               <div class="kb-photo-wrap">
@@ -2139,17 +2129,12 @@
                       </div>
                     </div>`;
                 })()}
-                <div class="kb-photo-legend">
-                  <span>CLICK ANY KEY TO REMAP · PRESS PHYSICAL KEYS TO TEST LIVE</span>
-                  <span>LEFT EDGE: INTERACTIVE TOUCH PANEL</span>
-                </div>
               </div>
             </div>
 
             <div class="studio-dock">
               <div class="sec-head" style="margin-bottom:10px;">
-                <span class="sec-title">Quick Windows Shortcuts</span>
-                <span class="mono muted" style="font-size:11px;">Writes directly to ${esc(kbKeyName(ui.kbSource))}</span>
+                <span class="sec-title">Shortcuts</span>
               </div>
               <div class="shortcut-grid">
                 ${KB_COMBO_PRESETS.map((c, idx) => `<button class="shortcut-btn" data-kb-preset-combo="${idx}" type="button">${esc(c.name)}</button>`).join('')}
@@ -2164,7 +2149,7 @@
                 <div class="obj-title azonix">${esc(kbKeyName(ui.kbSource))}</div>
                 <span class="mono muted" style="font-size:11px;">0x${ui.kbSource.toString(16).toUpperCase()}</span>
               </div>
-              ${state.keyboard_key_labels && state.keyboard_key_labels[String(ui.kbSource)] ? `<div class="muted" style="font-size:11.5px;margin-top:4px;">Assigned: <strong style="color:var(--accent);">${esc(state.keyboard_key_labels[String(ui.kbSource)])}</strong></div>` : '<div class="muted" style="font-size:11.5px;margin-top:4px;">Default hardware key</div>'}
+              ${state.keyboard_key_labels && state.keyboard_key_labels[String(ui.kbSource)] ? `<div class="muted" style="font-size:11.5px;margin-top:4px;"><strong style="color:var(--accent);">${esc(state.keyboard_key_labels[String(ui.kbSource)])}</strong></div>` : ''}
             </div>
 
             <div class="cat-tabs">
@@ -2184,50 +2169,49 @@
 
             ${ui.kbCat === 'key' ? `
               <div class="col">
-                <div class="sec-label">Assign Single Key</div>
+                <div class="sec-label">Key</div>
                 <select id="kb-dst" class="select full">
                   ${KB_KEYS.map(([c, n]) => `<option value="${c}" ${c === ui.kbTarget ? 'selected' : ''}>${esc(n)}</option>`).join('')}
                 </select>
-                <button id="kb-cap-key" class="btn ${ui.captureMode === 'kb-key' ? 'recording' : ''}" type="button">${ui.captureMode === 'kb-key' ? 'Press any key…' : 'Capture Key Press'}</button>
-                <button id="kb-apply-key" class="btn primary" type="button">Write Key Mapping</button>
+                <button id="kb-cap-key" class="btn ${ui.captureMode === 'kb-key' ? 'recording' : ''}" type="button">${ui.captureMode === 'kb-key' ? 'Press Key' : 'Capture'}</button>
+                <button id="kb-apply-key" class="btn primary" type="button">Apply</button>
               </div>` : ''}
 
             ${ui.kbCat === 'combo' ? `
               <div class="col">
-                <div class="sec-label">Key Combination (up to 4 keys)</div>
+                <div class="sec-label">Shortcut</div>
                 <div class="panel" style="padding:10px;text-align:center;">
                   <span class="mono" style="font-size:13px;font-weight:600;">${ui.kbComboKeys.map(kbKeyName).join(' + ') || 'None'}</span>
                 </div>
-                <button id="kb-cap-combo" class="btn ${ui.captureMode === 'kb-combo' ? 'recording' : ''}" type="button">${ui.captureMode === 'kb-combo' ? 'Press shortcut now…' : 'Record Shortcut'}</button>
-                <button id="kb-apply-combo" class="btn primary" type="button" ${ui.kbComboKeys.length === 0 ? 'disabled' : ''}>Write Shortcut to Flash</button>
+                <button id="kb-cap-combo" class="btn ${ui.captureMode === 'kb-combo' ? 'recording' : ''}" type="button">${ui.captureMode === 'kb-combo' ? 'Press Keys' : 'Record'}</button>
+                <button id="kb-apply-combo" class="btn primary" type="button" ${ui.kbComboKeys.length === 0 ? 'disabled' : ''}>Apply</button>
               </div>` : ''}
 
             ${ui.kbCat === 'macro' ? `
               <div class="col">
-                <div class="sec-label">Assign Saved Macro</div>
+                <div class="sec-label">Macro</div>
                 ${macros.length > 0 ? `
                   <select id="kb-macro-pick" class="select full">
-                    ${macros.map(m => `<option value="${esc(m.id)}" ${m.id === ui.kbMacroId ? 'selected' : ''}>${esc(m.name)} (${plural(m.steps.length, 'event')})</option>`).join('')}
+                    ${macros.map(m => `<option value="${esc(m.id)}" ${m.id === ui.kbMacroId ? 'selected' : ''}>${esc(m.name)} (${m.steps.length})</option>`).join('')}
                   </select>
-                  <button id="kb-apply-macro" class="btn primary" type="button">Write Macro to Flash</button>
-                ` : '<div class="muted" style="font-size:12px;">No saved macros yet.</div>'}
-                <button id="kb-open-macros" class="btn" type="button">Open Macro Studio</button>
+                  <button id="kb-apply-macro" class="btn primary" type="button">Apply</button>
+                ` : '<div class="muted" style="font-size:12px;">No Macros</div>'}
+                <button id="kb-open-macros" class="btn" type="button">Macros</button>
               </div>` : ''}
 
             ${ui.kbCat === 'media' ? `
               <div class="col">
-                <div class="sec-label">Multimedia Function</div>
+                <div class="sec-label">Media</div>
                 <select id="kb-media-dst" class="select full">
                   ${KB_MEDIA.map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('')}
                 </select>
-                <button id="kb-apply-media" class="btn primary" type="button">Write Media Key</button>
+                <button id="kb-apply-media" class="btn primary" type="button">Apply</button>
               </div>` : ''}
 
             ${ui.kbCat === 'default' ? `
               <div class="col">
-                <div class="sec-label">Restore Key Default</div>
-                <div class="muted" style="font-size:12px;">Rebinds ${esc(kbKeyName(ui.kbSource))} back to its standard key code.</div>
-                <button id="kb-apply-default" class="btn primary" type="button">Restore Default Key</button>
+                <div class="sec-label">Reset</div>
+                <button id="kb-apply-default" class="btn primary" type="button">Reset Key</button>
               </div>` : ''}
           </aside>
         </div>
@@ -2278,8 +2262,8 @@
         <div class="split-body">
           <div class="studio-col">
             <div class="studio-bar">
-              <span class="sec-title">Per-Key Lighting</span>
-              <span class="mono muted" style="font-size:11px;">Click or drag directly across keycaps · Selected: ${esc(selKeyObj.l)}</span>
+              <span class="sec-title">Per-Key RGB</span>
+              <span class="tag">${esc(selKeyObj.l)}</span>
             </div>
 
             <div class="studio-stage">
@@ -2292,10 +2276,6 @@
                       return `<button class="kb-hit perkey ${ui.kbSelectedLed === k.c ? 'selected' : ''}" data-kidx="${idx}" data-kcode="${k.c}" title="${esc(k.l)} (${hexStr(col)})" aria-label="${esc(k.l)}" style="--kcol:${rgbStr(col)};left:${(k.x / 16) * 100}%;top:${(k.y / 5) * 100}%;width:${(k.w / 16) * 100}%;height:20%;" type="button"></button>`;
                     }).join('')}
                   </div>
-                </div>
-                <div class="kb-photo-legend">
-                  <span>PAINT DIRECTLY ON HARDWARE KEYCAPS</span>
-                  <span>BRIGHTNESS: ${kbBriPct}%</span>
                 </div>
               </div>
             </div>
@@ -2332,8 +2312,8 @@
             </div>
             ${renderColorBlock('kb-brush', ui.kbPaintColor, false)}
             <div class="row" style="gap:6px;">
-              <button id="kb-fill" class="btn primary sm" style="flex:1;" type="button">Fill All Keys</button>
-              <button id="kb-sync" class="btn sm" style="flex:1;" type="button">Return to Sync</button>
+              <button id="kb-fill" class="btn primary sm" style="flex:1;" type="button">Fill</button>
+              <button id="kb-sync" class="btn sm" style="flex:1;" type="button">Sync</button>
             </div>
             <div class="divider"></div>
             <div>
@@ -2395,8 +2375,8 @@
           <aside class="inspector-pane">
             <div class="row-between">
               <div>
-                <div class="sec-label" style="margin-bottom:2px;">Onboard Flash</div>
-                <div class="obj-title">Hardware Effects</div>
+                <div class="sec-label" style="margin-bottom:2px;">Hardware</div>
+                <div class="obj-title">Effects</div>
               </div>
               <button id="kb-nat-apply" class="btn primary sm" type="button">Apply</button>
             </div>
@@ -2463,13 +2443,13 @@
         <div class="split-body">
           <div class="studio-col">
             <div class="studio-bar">
-              <span class="sec-title">Global App Launch Hotkeys</span>
-              <span class="mono muted" style="font-size:11px;">${configured} of 4 slots assigned</span>
+              <span class="sec-title">Hotkeys</span>
+              <span class="mono muted" style="font-size:11px;">${configured}/4</span>
             </div>
             <div class="hotkey-list">
               <div class="hotkey-row head">
                 <span>Shortcut</span>
-                <span>Executable Path (.exe)</span>
+                <span>Application</span>
               </div>
               ${[0, 1, 2, 3].map(slot => `
                 <div class="hotkey-row">
@@ -2481,15 +2461,13 @@
 
           <aside class="inspector-pane">
             <div>
-              <div class="sec-label">Launcher Service</div>
+              <div class="sec-label">Launcher</div>
               <div class="row-between">
-                <strong style="font-size:14px;">Global Hotkeys</strong>
+                <strong style="font-size:14px;">Hotkeys</strong>
                 <span class="tag ${state.launcher_active ? 'ok' : ''}">${state.launcher_active ? 'Active' : 'Idle'}</span>
               </div>
             </div>
-            <button id="kb-launch-toggle" class="btn ${state.launcher_active ? '' : 'primary'}" type="button">${state.launcher_active ? 'Disable Hotkeys' : 'Enable Hotkeys'}</button>
-            <div class="divider"></div>
-            <div class="muted" style="font-size:12px;line-height:1.5;">Bind any Falchion Ace key to <span class="mono">Ctrl+Shift+Alt+F1..F4</span> in Key Mapping to launch local tools instantly without background bloat.</div>
+            <button id="kb-launch-toggle" class="btn ${state.launcher_active ? '' : 'primary'}" type="button">${state.launcher_active ? 'Disable' : 'Enable'}</button>
           </aside>
         </div>
       `;
@@ -2594,7 +2572,7 @@
             </div>
 
             ${selMeta.slot === 0 ? `
-              <div class="muted" style="font-size:12px;">Primary Left Click stays protected so you cannot lock out mouse input. Select another button to customize it.</div>
+              <div><span class="tag">Protected</span></div>
             ` : `
               <div class="cat-tabs">
                 ${[
@@ -2613,31 +2591,30 @@
 
               ${ui.mouseCat === 'macro' ? `
                 <div class="col">
-                  <div class="sec-label">Assign Saved Macro</div>
+                  <div class="sec-label">Macro</div>
                   ${macros.length > 0 ? `
                     <select id="ms-macro-pick" class="select full">
-                      ${macros.map(m => `<option value="${esc(m.id)}" ${m.id === ui.mouseMacroId ? 'selected' : ''}>${esc(m.name)} (${plural(m.steps.length, 'event')})</option>`).join('')}
+                      ${macros.map(m => `<option value="${esc(m.id)}" ${m.id === ui.mouseMacroId ? 'selected' : ''}>${esc(m.name)} (${m.steps.length})</option>`).join('')}
                     </select>
-                    <button id="ms-apply-macro" class="btn primary" type="button">Bind Macro to ${esc(selMeta.name)}</button>
-                    <div class="muted" style="font-size:11px;">Uses guarded F14–F20 trigger with automatic read-back and undo backup.</div>
-                  ` : '<div class="muted" style="font-size:12px;">No saved macros yet. Create one in the Macros workspace.</div>'}
-                  <button id="ms-open-macros" class="btn" type="button">Open Macro Studio</button>
+                    <button id="ms-apply-macro" class="btn primary" type="button">Apply</button>
+                  ` : '<div class="muted" style="font-size:12px;">No Macros</div>'}
+                  <button id="ms-open-macros" class="btn" type="button">Macros</button>
                 </div>
               ` : `
                 <div class="col">
-                  <div class="sec-label">Assign Function</div>
+                  <div class="sec-label">Action</div>
                   <select id="ms-dst" class="select full">
                     ${(MOUSE_CAT_ACTIONS[ui.mouseCat] || MOUSE_CAT_ACTIONS.mouse).map(([code, lbl]) => `<option value="${code}" ${code === ui.mouseDest ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}
                   </select>
-                  ${ui.mouseCat === 'key' ? `<button id="ms-cap-key" class="btn ${ui.captureMode === 'mouse-key' ? 'recording' : ''}" type="button">${ui.captureMode === 'mouse-key' ? 'Press any key…' : 'Capture Key Press'}</button>` : ''}
-                  <button id="ms-apply" class="btn primary" type="button">Apply Button Mapping</button>
+                  ${ui.mouseCat === 'key' ? `<button id="ms-cap-key" class="btn ${ui.captureMode === 'mouse-key' ? 'recording' : ''}" type="button">${ui.captureMode === 'mouse-key' ? 'Press Key' : 'Capture'}</button>` : ''}
+                  <button id="ms-apply" class="btn primary" type="button">Apply</button>
                 </div>
               `}
             `}
 
             ${snap && snap.restore_available ? `
               <div class="divider"></div>
-              <button id="ms-restore" class="btn" type="button">Restore Previous Mapping</button>` : ''}
+              <button id="ms-restore" class="btn" type="button">Undo</button>` : ''}
           </aside>
         </div>
       `;
@@ -2733,19 +2710,13 @@
               </div>
 
               <div class="field">
-                <div>
-                  <div class="field-label">Polling Rate</div>
-                  <div class="field-sub">USB / 2.4 GHz wireless report interval</div>
-                </div>
+                <div class="field-label">Polling Rate</div>
                 <div class="seg">
                   ${[['125 Hz', 0], ['250 Hz', 1], ['500 Hz', 2], ['1000 Hz', 3]].map(([lbl, v]) => `<button class="seg-btn ${poll === v ? 'active' : ''}" data-poll="${v}" type="button">${lbl}</button>`).join('')}
                 </div>
               </div>
               <div class="field">
-                <div>
-                  <div class="field-label">Button Debounce</div>
-                  <div class="field-sub">Click response filter (lower is faster)</div>
-                </div>
+                <div class="field-label">Debounce</div>
                 <div class="seg">
                   ${[2, 3, 4, 5, 6, 7].map(v => `<button class="seg-btn ${deb === v ? 'active' : ''}" data-deb="${v}" type="button">${(v + 1) * 4} ms</button>`).join('')}
                 </div>
@@ -2755,24 +2726,20 @@
 
           <aside class="inspector-pane">
             <div>
-              <div class="sec-label">Optical Sensor Tuning</div>
-              <strong style="font-size:14px;">Tracking & Calibration</strong>
+              <div class="sec-label">Sensor</div>
+              <strong style="font-size:14px;">Tracking</strong>
             </div>
 
             <div class="field">
-              <div>
-                <div class="field-label">Angle Snapping</div>
-                <div class="field-sub">Linearize horizontal cursor drift</div>
-              </div>
+              <div class="field-label">Angle Snapping</div>
               <label class="switch"><input id="ms-angle" type="checkbox" ${ang ? 'checked' : ''} /><span class="switch-track"></span></label>
             </div>
 
             <div class="col" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--seam);">
               <div class="row-between">
-                <span class="field-label">Lift-Off Distance</span>
-                <label class="switch" style="font-size:11px;"><input id="lift-confirm" type="checkbox" ${ui.mouseLiftConfirm ? 'checked' : ''} /><span class="switch-track"></span><span>Confirm</span></label>
+                <span class="field-label">Lift-Off</span>
+                <label class="switch" style="font-size:11px;"><input id="lift-confirm" type="checkbox" ${ui.mouseLiftConfirm ? 'checked' : ''} /><span class="switch-track"></span><span>Unlock</span></label>
               </div>
-              <div class="field-sub">Changing lift-off resets surface calibration</div>
               <div class="row" style="gap:6px;margin-top:2px;">
                 <button class="btn sm ${lift === 0 ? 'primary' : ''}" style="flex:1;" data-lift="0" ${!ui.mouseLiftConfirm ? 'disabled' : ''} type="button">Low</button>
                 <button class="btn sm ${lift === 1 ? 'primary' : ''}" style="flex:1;" data-lift="1" ${!ui.mouseLiftConfirm ? 'disabled' : ''} type="button">High</button>
@@ -2821,8 +2788,8 @@
           <aside class="inspector-pane">
             <div class="row-between">
               <div>
-                <div class="sec-label" style="margin-bottom:2px;">Onboard Flash</div>
-                <div class="obj-title">Mouse Lighting</div>
+                <div class="sec-label" style="margin-bottom:2px;">Hardware</div>
+                <div class="obj-title">Lighting</div>
               </div>
               <button id="ms-nat-apply" class="btn primary sm" type="button">Apply</button>
             </div>
@@ -2920,24 +2887,23 @@
 
           <aside class="inspector-pane">
             <div>
-              <div class="sec-label">Wireless Power</div>
-              <strong style="font-size:14px;">Power Management</strong>
-              <div class="muted" style="font-size:11.5px;margin-top:4px;">Click Read Device in the header to query live battery and sleep timers.</div>
+              <div class="sec-label">Power</div>
+              <strong style="font-size:14px;">Wireless</strong>
             </div>
             <div class="divider"></div>
             <div class="field">
-              <span class="field-label">Sleep after idle</span>
+              <span class="field-label">Idle Sleep</span>
               <select id="ms-sleep" class="select">
                 ${[[0, '1 min'], [1, '2 min'], [2, '3 min'], [3, '5 min'], [4, '10 min'], [255, 'Never']].map(([v, l]) => `<option value="${v}" ${sleep === v ? 'selected' : ''}>${l}</option>`).join('')}
               </select>
             </div>
             <div class="field">
-              <span class="field-label">Low battery warning</span>
+              <span class="field-label">Low Alert</span>
               <select id="ms-warn" class="select">
                 ${[0, 10, 15, 20, 25, 30, 50].map(v => `<option value="${v}" ${warn === v ? 'selected' : ''}>${v === 0 ? 'Off' : v + '%'}</option>`).join('')}
               </select>
             </div>
-            <button id="ms-pwr-apply" class="btn primary" type="button">Save Power Settings</button>
+            <button id="ms-pwr-apply" class="btn primary" type="button">Save</button>
           </aside>
         </div>
       `;
@@ -3010,7 +2976,7 @@
           <span class="tag tuf">2.4 GHz</span>
         </div>
         <div class="ws-actions">
-          <button id="h3-read" class="btn primary sm" type="button">Read Battery</button>
+          <button id="h3-read" class="btn primary sm" type="button">Read</button>
         </div>
       </header>
 
@@ -3032,36 +2998,23 @@
               </div>
             </div>
             <div class="col" style="flex:1;gap:6px;">
-              <div class="sec-label" style="margin:0;">Telemetry</div>
+              <div class="sec-label" style="margin:0;">Status</div>
               <div class="row" style="gap:8px;">
                 <img src="/asus/icn_headset.svg" alt="" style="width:18px;height:18px;filter:var(--ico-filter);" />
-                <strong style="font-size:17px;">Wireless Status</strong>
+                <strong style="font-size:17px;">Wireless</strong>
               </div>
-              <div class="muted" style="font-size:12.5px;">${snap && snap.notes && snap.notes.length ? esc(snap.notes[0]) : 'Click Read Battery to query the 2.4 GHz USB receiver.'}</div>
             </div>
           </div>
 
           <div class="h3-specs">
             <div class="h3-spec-item">
-              <div class="h3-spec-k">Audio Driver</div>
-              <div class="h3-spec-v">Native Windows USB Audio</div>
+              <div class="h3-spec-k">Link</div>
+              <div class="h3-spec-v">2.4 GHz</div>
             </div>
             <div class="h3-spec-item">
-              <div class="h3-spec-k">Background Agents</div>
-              <div class="h3-spec-v" style="color:var(--ok);">None (Zero APO / EQ)</div>
+              <div class="h3-spec-k">Audio</div>
+              <div class="h3-spec-v">USB Audio</div>
             </div>
-            <div class="h3-spec-item">
-              <div class="h3-spec-k">Receiver Link</div>
-              <div class="h3-spec-v">2.4 GHz USB-C Dongle</div>
-            </div>
-            <div class="h3-spec-item">
-              <div class="h3-spec-k">Telemetry</div>
-              <div class="h3-spec-v">On-demand HID Query</div>
-            </div>
-          </div>
-
-          <div class="muted" style="font-size:11.5px;border-top:1px solid var(--seam);padding-top:14px;">
-            Battery and wireless link status only. Audio processing stays strictly on Windows native USB drivers with zero ASUS audio APOs or background agents.
           </div>
         </div>
       </div>
@@ -3442,7 +3395,7 @@
               </div>
 
               <div class="field">
-                <span class="field-label">Show in Lighting</span>
+                <span class="field-label">Visible</span>
                 <label class="switch"><input id="mgr-visible" type="checkbox" ${!selDev.hidden ? 'checked' : ''} /><span class="switch-track"></span></label>
               </div>
 
@@ -3451,7 +3404,7 @@
                 <button id="mgr-reset" class="btn sm" type="button">Reset</button>
               </div>
 
-              ${selDev.led_count > 0 ? '<button id="mgr-blink" class="btn sm" type="button">Identify Pulse</button>' : ''}
+              ${selDev.led_count > 0 ? '<button id="mgr-blink" class="btn sm" type="button">Identify</button>' : ''}
 
               ${selDev.capabilities && selDev.capabilities.custom_wired ? `
                 <div class="divider"></div>
@@ -3540,7 +3493,7 @@
                     </div>
                   </div>`).join('') || `
                   <div class="muted" style="padding:48px 24px;text-align:center;">
-                    <div style="font-weight:600;color:var(--ink-2);margin-bottom:8px;">No Devices Scanned</div>
+                    <div style="font-weight:600;color:var(--ink-2);margin-bottom:8px;">No Devices</div>
                     <button id="disc-empty-scan" class="btn sm primary" type="button">Scan Buses</button>
                   </div>`}
               </div>
@@ -3550,7 +3503,7 @@
           <aside class="inspector-pane">
             <div class="row-between">
               <div>
-                <div class="sec-label" style="margin-bottom:2px;">Manual &amp; Discovered</div>
+                <div class="sec-label" style="margin-bottom:2px;">Wiring</div>
                 <div class="obj-title">Wire Device</div>
               </div>
             </div>
@@ -3976,8 +3929,8 @@
       </header>
 
       <div class="cooling-wrap">
-        ${f.overheat ? '<div class="alert bad" style="margin:10px 18px 0;"><span>CPU overheat protection active (≥85 °C) — fans forced to 100%.</span></div>' : ''}
-        ${f.gpu_overheat ? '<div class="alert bad" style="margin:10px 18px 0;"><span>GPU overheat protection active (≥83 °C) — fans forced to 100%.</span></div>' : ''}
+        ${f.overheat ? '<div class="alert bad" style="margin:10px 18px 0;"><span>CPU ≥85°C · 100%</span></div>' : ''}
+        ${f.gpu_overheat ? '<div class="alert bad" style="margin:10px 18px 0;"><span>GPU ≥83°C · 100%</span></div>' : ''}
         ${(f.errors || []).map(e => `<div class="alert warn" style="margin:10px 18px 0;"><span>${esc(e)}</span></div>`).join('')}
 
         <div class="sensor-strip">
@@ -4249,20 +4202,23 @@
         <div class="about-band">
           <div class="about-brand">
             <img class="about-mark" src="/rgbit-mark.png" alt="RGBit" />
-            <div class="row" style="gap:10px;align-items:baseline;">
-              <span class="brand-wordmark" style="font-size:20px;"><span class="bw-r">R</span><span class="bw-g">G</span><span class="bw-b">B</span><span class="bw-it" style="font-size:18.5px;">it</span></span>
-              <span class="tag mono preserve-case">v0.3.0</span>
+            <div class="col" style="gap:2px;">
+              <div class="row" style="gap:8px;align-items:baseline;">
+                <span class="brand-wordmark" style="font-size:19px;"><span class="bw-r">R</span><span class="bw-g">G</span><span class="bw-b">B</span><span class="bw-it" style="font-size:17.5px;">it</span></span>
+                <span class="about-ver mono">v0.3.0</span>
+              </div>
+              <span class="sec-label" style="margin:0;">About</span>
             </div>
           </div>
-          <div class="about-meta">
-            <div class="about-stat">
-              <span class="rt-k">Devices</span>
-              <span class="mono" style="font-size:11.5px;">${(state.devices || []).length} connected</span>
-            </div>
-            <div class="about-stat">
-              <span class="rt-k">Custom Wired</span>
-              <span class="mono" style="font-size:11.5px;">${(state.custom_devices || []).length} saved</span>
-            </div>
+          <div class="about-actions">
+            <button id="about-github" class="about-link-btn" type="button">
+              <svg class="about-ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.2l2.06 4.18 4.61.67-3.34 3.25.79 4.59L8 11.72l-4.12 2.17.79-4.59L1.33 6.05l4.61-.67z"/></svg>
+              <span>Star on GitHub</span>
+            </button>
+            <button id="about-coffee" class="about-link-btn coffee" type="button">
+              <svg class="about-ico" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M3 6h8v4.5A2.5 2.5 0 0 1 8.5 13h-3A2.5 2.5 0 0 1 3 10.5V6zm8 1h1.3a1.7 1.7 0 0 1 0 3.4H11M5.5 3.6c0-.8.7-1.1.7-1.8M8.3 3.6c0-.8.7-1.1.7-1.8"/></svg>
+              <span>Buy Me a Coffee</span>
+            </button>
           </div>
         </div>
         <div class="settings-cell">
@@ -4340,20 +4296,22 @@
         </div>
 
         <div class="settings-cell">
-          <div class="sec-title" style="margin-bottom:8px;">Remote & Diagnostics</div>
+          <div class="sec-title" style="margin-bottom:8px;">Tools</div>
           <div class="field">
             <span class="field-label">RGBit Remote</span>
-            <button id="open-remote" class="btn sm" type="button">Open Remote</button>
+            <button id="open-remote" class="btn sm" type="button">Open</button>
           </div>
           <div class="field">
-            <span class="field-label">Detection Log (${plural(logEntries.length, 'entry', 'entries')})</span>
+            <span class="field-label">Log (${logEntries.length})</span>
             <button id="toggle-diag" class="btn sm" type="button">${ui.showDiag ? 'Hide' : 'Show'}</button>
           </div>
-          ${ui.showDiag ? `<pre class="diag-pre">${esc(logEntries.join('\n') || 'No entries recorded.')}</pre>` : ''}
+          ${ui.showDiag ? `<pre class="diag-pre">${esc(logEntries.join('\n') || 'Empty')}</pre>` : ''}
         </div>
       </div>
     `;
 
+    document.getElementById('about-github').onclick = () => ipc('openExternal', { url: 'https://github.com/jokwa135/RGBit' });
+    document.getElementById('about-coffee').onclick = () => ipc('openExternal', { url: 'https://buymeacoffee.com/jokwa135' });
     ws.querySelectorAll('[data-set-theme]').forEach(b => b.onclick = () => ipc('setTheme', { dark: b.dataset.setTheme === 'dark' }));
     document.getElementById('set-brands').onchange = e => ipc('setDisplayOptions', { show_brands: e.target.checked });
     document.getElementById('set-visuals').onchange = e => ipc('setDisplayOptions', { show_peripheral_visuals: e.target.checked });

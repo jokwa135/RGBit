@@ -1531,6 +1531,19 @@ impl HostState {
                     }
                 }
             }
+            "openExternal" => {
+                if let Some(url) = v.get("url").and_then(Value::as_str) {
+                    if matches!(
+                        url,
+                        "https://github.com/jokwa135/RGBit" | "https://buymeacoffee.com/jokwa135"
+                    ) {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", "start", "", url])
+                            .creation_flags_hidden()
+                            .spawn();
+                    }
+                }
+            }
             "setDisplayOptions" => {
                 if let Some(b) = v.get("show_brands").and_then(Value::as_bool) {
                     self.cfg.show_brands = b;

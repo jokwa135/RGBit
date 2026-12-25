@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.3.0)"
+        required: true
+        default: "v0.3.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (Setup + Portable)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $v = $tag.TrimStart("v")
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Run unit tests
+        env:
+          RGBAPP_NO_MANIFEST: "1"
+        run: cargo test --workspace -- --test-threads=1
+
+      - name: Build release binaries
+        run: cargo build --workspace --release
+
+      - name: Build Windows Installer & Portable Zip
+        shell: pwsh
+        run: |
+          .\installer\build-release.ps1 -Version "${{ steps.ver.outputs.version }}" -OutDir "${{ github.workspace }}\release-out" -SkipBuild
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: RGBit ${{ steps.ver.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            release-out/RGBit-*-windows-x64-setup.exe
+            release-out/RGBit-*-windows-x64-portable.zip
+            release-out/SHA256SUMS.txt

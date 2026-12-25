@@ -374,6 +374,9 @@ impl RgbDevice for BleStrip {
     fn transport(&self) -> Transport {
         Transport::Ble
     }
+    fn model_key(&self) -> Option<String> {
+        Some("light_strip".into())
+    }
     fn kind(&self) -> DeviceKind {
         self.kind
     }

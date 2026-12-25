@@ -269,8 +269,10 @@ impl RgbDevice for Ene {
         let u = self.name.to_ascii_uppercase();
         if self.kind == DeviceKind::Motherboard && u.contains("B450-F") {
             Some("b450f".into())
-        } else if self.kind == DeviceKind::Gpu && u.contains("STRIX") {
+        } else if self.kind == DeviceKind::Gpu {
             Some("rtx3060".into())
+        } else if self.kind == DeviceKind::Ram {
+            Some("tridentz".into())
         } else {
             None
         }
