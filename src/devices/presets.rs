@@ -318,6 +318,7 @@ pub fn builtin_presets() -> Vec<WiringPreset> {
 }
 
 /// Return HID presets matching a discovered USB Vendor ID, or generic HID templates if none match.
+#[cfg(test)]
 pub fn match_presets_for_vid(vid: u16) -> Vec<WiringPreset> {
     let presets = builtin_presets();
     let matched: Vec<WiringPreset> = presets

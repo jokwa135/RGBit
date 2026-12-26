@@ -398,7 +398,7 @@ impl Config {
         if let Some(path) = std::env::var_os("RGBIT_CONFIG") {
             return PathBuf::from(path);
         }
-        crate::bus::pawnio::app_dir().join("config.json")
+        crate::bus::pawnio::data_dir().join("config.json")
     }
 
     pub fn load() -> Self {

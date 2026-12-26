@@ -18,7 +18,6 @@ static DARK_MODE: AtomicBool = AtomicBool::new(true);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
-    pub dark: bool,
     pub bg: Color32,
     pub sidebar: Color32,
     pub sidebar_border: Color32,
@@ -38,7 +37,6 @@ pub struct Palette {
 }
 
 pub const DARK_PALETTE: Palette = Palette {
-    dark: true,
     bg: Color32::from_rgb(13, 16, 20),
     sidebar: Color32::from_rgb(10, 13, 17),
     sidebar_border: Color32::from_rgb(30, 36, 46),
@@ -58,7 +56,6 @@ pub const DARK_PALETTE: Palette = Palette {
 };
 
 pub const LIGHT_PALETTE: Palette = Palette {
-    dark: false,
     bg: Color32::from_rgb(242, 244, 247),
     sidebar: Color32::from_rgb(255, 255, 255),
     sidebar_border: Color32::from_rgb(218, 224, 232),
@@ -89,21 +86,13 @@ pub fn palette() -> Palette {
     }
 }
 
-// Legacy static tokens kept for ir-remote compatibility.
+// Shared light tokens used by the companion `ir-remote` crate.
+#[allow(dead_code)]
 pub const ACCENT: Color32 = Color32::from_rgb(212, 20, 50);
-pub const SOFT: Color32 = ACCENT;
+#[allow(dead_code)]
 pub const BG: Color32 = Color32::from_rgb(242, 244, 247);
-pub const SIDEBAR: Color32 = Color32::from_rgb(19, 22, 27);
-pub const CARD: Color32 = Color32::from_rgb(255, 255, 255);
-pub const CARD_HI: Color32 = Color32::from_rgb(237, 241, 246);
-pub const CARD_BORDER: Color32 = Color32::from_rgb(214, 221, 230);
-pub const TEXT: Color32 = Color32::from_rgb(22, 30, 38);
-pub const MUTED: Color32 = Color32::from_rgb(92, 105, 120);
+#[allow(dead_code)]
 pub const ON_DARK: Color32 = Color32::from_rgb(238, 242, 247);
-pub const DARK_MUTED: Color32 = Color32::from_rgb(138, 150, 168);
-pub const OK: Color32 = Color32::from_rgb(34, 197, 94);
-pub const WARN: Color32 = Color32::from_rgb(245, 158, 11);
-pub const BAD: Color32 = Color32::from_rgb(239, 68, 68);
 
 pub fn mono(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("mono".into()))
@@ -175,6 +164,7 @@ fn install_fonts(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(installed_id, true));
 }
 
+#[allow(dead_code)]
 pub fn apply(ctx: &egui::Context) {
     apply_theme(ctx, is_dark());
 }
@@ -285,10 +275,6 @@ pub fn card<R>(ui: &mut egui::Ui, title: Option<&str>, add: impl FnOnce(&mut egu
 
 pub fn hint(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).small().color(palette().muted));
-}
-
-pub fn temp_gauge(ui: &mut egui::Ui, label: &str, value: Option<i32>) {
-    temp_gauge_sub(ui, label, value, "Sensor");
 }
 
 pub fn temp_gauge_sub(ui: &mut egui::Ui, label: &str, value: Option<i32>, source: &str) {
@@ -461,7 +447,6 @@ pub enum Icon {
     Moon,
     Power,
     Refresh,
-    Remote,
     Battery,
 }
 
@@ -482,7 +467,6 @@ impl Icon {
             Icon::Moon => include_bytes!("../assets/icons/moon.alpha"),
             Icon::Power => include_bytes!("../assets/icons/power.alpha"),
             Icon::Refresh => include_bytes!("../assets/icons/refresh.alpha"),
-            Icon::Remote => include_bytes!("../assets/icons/remote.alpha"),
             Icon::Battery => include_bytes!("../assets/icons/battery.alpha"),
         }
     }
@@ -503,7 +487,6 @@ impl Icon {
             Icon::Moon => "icon-moon",
             Icon::Power => "icon-power",
             Icon::Refresh => "icon-refresh",
-            Icon::Remote => "icon-remote",
             Icon::Battery => "icon-battery",
         }
     }

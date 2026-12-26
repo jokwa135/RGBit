@@ -69,23 +69,12 @@ struct FanCoolersStatusV1 {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct FanCoolerControlItem {
     cooler_id: u32,
     level: u32,
     control_mode: u32, // 0 = Auto (VBIOS), 1 = Manual
     reserved: [u32; 8],
-}
-
-impl Default for FanCoolerControlItem {
-    fn default() -> Self {
-        Self {
-            cooler_id: 0,
-            level: 0,
-            control_mode: 0,
-            reserved: [0; 8],
-        }
-    }
 }
 
 /// Verified on live RTX 3060 nvapi64.dll: 1452 bytes, version = 1452 | (1 << 16).
@@ -110,6 +99,7 @@ pub struct GpuFanReading {
 
 #[derive(Clone, Debug, Default)]
 pub struct GpuCoolingStatus {
+    #[allow(dead_code)]
     pub gpu_index: usize,
     pub gpu_name: Option<String>,
     pub temp_c: Option<i32>,
@@ -163,11 +153,11 @@ fn api() -> Result<&'static Api> {
             return Err("NvAPI_Initialize failed".into());
         }
         Ok(Api {
-            enum_gpus: std::mem::transmute(get(0xE5AC_921F)?),
-            pci_ids: std::mem::transmute(get(0x2DDF_B66E)?),
-            full_name: get_opt(0xCEEE_8E9F).map(|p| std::mem::transmute(p)),
-            write: std::mem::transmute(get(0x283A_C65A)?),
-            read: std::mem::transmute(get(0x4D7B_0709)?),
+            enum_gpus: std::mem::transmute::<*mut c_void, FnEnum>(get(0xE5AC_921F)?),
+            pci_ids: std::mem::transmute::<*mut c_void, FnPciIds>(get(0x2DDF_B66E)?),
+            full_name: get_opt(0xCEEE_8E9F).map(|p| std::mem::transmute::<*mut c_void, FnFullName>(p)),
+            write: std::mem::transmute::<*mut c_void, FnI2c>(get(0x283A_C65A)?),
+            read: std::mem::transmute::<*mut c_void, FnI2c>(get(0x4D7B_0709)?),
             thermal: get_opt(0xE364_0A56).map(|p| std::mem::transmute(p)),
             fan_status: get_opt(0x35AE_D5E8).map(|p| std::mem::transmute(p)),
             fan_get_ctrl: get_opt(0x814B_209F).map(|p| std::mem::transmute(p)),

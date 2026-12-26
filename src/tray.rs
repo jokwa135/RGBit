@@ -14,7 +14,8 @@
 use std::cell::Cell;
 use std::mem::size_of;
 use std::ptr;
-use std::sync::{Arc, OnceLock};
+use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -78,7 +79,7 @@ fn create_rgba_icon(rgba: &[u8], width: u32, height: u32) -> HICON {
     }
     let mut bgra = rgba.to_vec();
     let mut and_mask = Vec::with_capacity(pixel_count);
-    for px in bgra.chunks_exact_mut(4) {
+    for px in bgra.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
         and_mask.push(px[3].wrapping_sub(u8::MAX));
     }
@@ -141,13 +142,13 @@ pub fn create(on_action: Box<dyn Fn(TrayAction) + Send + 'static>) -> Option<Tra
         };
         RegisterClassW(&wnd_class);
 
-        let state = Arc::new(TrayState {
+        let state = Rc::new(TrayState {
             hicon,
             on_action,
             menu_open: Cell::new(false),
             last_menu_close: Cell::new(None),
         });
-        let state_ptr = Arc::into_raw(state);
+        let state_ptr = Rc::into_raw(state);
 
         let hwnd = CreateWindowExW(
             WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
@@ -164,7 +165,7 @@ pub fn create(on_action: Box<dyn Fn(TrayAction) + Send + 'static>) -> Option<Tra
             state_ptr as _,
         );
         if hwnd.is_null() {
-            drop(Arc::from_raw(state_ptr));
+            drop(Rc::from_raw(state_ptr));
             DestroyIcon(hicon);
             return None;
         }
@@ -315,14 +316,14 @@ unsafe extern "system" fn tray_wnd_proc(
 
     if msg == WM_DESTROY {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-        drop(Arc::from_raw(state_ptr));
+        drop(Rc::from_raw(state_ptr));
         return 0;
     }
 
-    // Hold an owned Arc for the duration of this dispatch so nested loops (TrackPopupMenu)
+    // Hold an owned Rc for the duration of this dispatch so nested loops (TrackPopupMenu)
     // can never observe freed state if WM_DESTROY runs re-entrantly.
-    Arc::increment_strong_count(state_ptr);
-    let state = Arc::from_raw(state_ptr);
+    Rc::increment_strong_count(state_ptr);
+    let state = Rc::from_raw(state_ptr);
 
     if msg == taskbar_created_msg() && msg != 0 {
         remove_tray_icon(hwnd);

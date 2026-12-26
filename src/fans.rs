@@ -585,7 +585,7 @@ impl Ite {
             "Read-only monitoring on ITE IT{:04X}; manual PWM is disabled for safety",
             self.chip_id
         );
-        if !saved.contains_key(&fan) {
+        if let std::collections::btree_map::Entry::Vacant(entry) = saved.entry(fan) {
             let original = Saved {
                 ctrl: self
                     .reg(PWM_CTRL[fan])?
@@ -597,7 +597,7 @@ impl Ite {
                     .reg(MAIN_CTRL)?
                     .ok_or_else(|| anyhow::anyhow!("Fan enable read was interrupted"))?,
             };
-            saved.insert(fan, original);
+            entry.insert(original);
         }
         if fan < 3 {
             let main = self
@@ -670,22 +670,12 @@ pub struct Status {
 }
 
 /// Owns the chip on a background thread: reads every 2 s, applies motherboard + GPU fan modes.
+#[derive(Default)]
 pub struct FanPanel {
     tx: Option<Sender<FanCmd>>,
     rx: Option<Receiver<Status>>,
     pub status: Status,
     preview: bool,
-}
-
-impl Default for FanPanel {
-    fn default() -> Self {
-        Self {
-            tx: None,
-            rx: None,
-            status: Status::default(),
-            preview: false,
-        }
-    }
 }
 
 fn worker(wake: Box<dyn Fn() + Send>, cmds: Receiver<FanCmd>, out: Sender<Status>) {
@@ -1167,7 +1157,7 @@ impl FanPanel {
             .reading
             .as_ref()
             .and_then(|r| r.as_ref().ok())
-            .map_or(true, |r| r.writable);
+            .is_none_or(|r| r.writable);
 
         ui.horizontal_wrapped(|ui| {
             if style::primary(ui, "Max cooling").clicked() {
@@ -1502,6 +1492,27 @@ fn safe_duty(fan: usize, requested: u8, cpu: Option<i32>, overheat: bool) -> u8 
     }
 }
 
+/// For the --detect self-test.
+pub fn probe_text() -> String {
+    match SuperIo::open().and_then(|c| c.read()) {
+        Ok(r) => format!(
+            "Sensors: {} | {} | {}",
+            r.chip,
+            r.fans
+                .iter()
+                .map(|(n, v)| format!("{n}={v}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+            r.temps
+                .iter()
+                .map(|(n, v)| format!("{n}={v}C"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+        Err(e) => format!("Sensors: {e}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1623,26 +1634,5 @@ mod tests {
             assert!(nuvoton_chip_name(id).is_some());
             assert!(!ite_is_writable(id));
         }
-    }
-}
-
-/// For the --detect self-test.
-pub fn probe_text() -> String {
-    match SuperIo::open().and_then(|c| c.read()) {
-        Ok(r) => format!(
-            "Sensors: {} | {} | {}",
-            r.chip,
-            r.fans
-                .iter()
-                .map(|(n, v)| format!("{n}={v}"))
-                .collect::<Vec<_>>()
-                .join(" "),
-            r.temps
-                .iter()
-                .map(|(n, v)| format!("{n}={v}C"))
-                .collect::<Vec<_>>()
-                .join(" ")
-        ),
-        Err(e) => format!("Sensors: {e}"),
     }
 }

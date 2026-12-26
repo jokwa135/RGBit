@@ -1,6 +1,6 @@
 param(
-    [string]$ExePath = "D:\AI\Projects\RGBit\target\release\rgbit.exe",
-    [string]$OutDir = "D:\AI\Outputs\RGBit\native-shots",
+    [string]$ExePath = (Join-Path (Split-Path $PSScriptRoot -Parent) "target\release\rgbit.exe"),
+    [string]$OutDir = (Join-Path (Split-Path $PSScriptRoot -Parent) "shots"),
     [string]$Filter = ""
 )
 

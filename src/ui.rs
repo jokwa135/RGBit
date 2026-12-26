@@ -375,7 +375,7 @@ impl App {
                 engine.send(&info.id, Cmd::Effect(global.effect, global.speed));
             }
         }
-        engine.set_animation((!animated_ids.is_empty()).then(|| crate::engine::Animation {
+        engine.set_animation((!animated_ids.is_empty()).then_some(crate::engine::Animation {
             effect: global.effect,
             speed: global.speed,
             device_ids: animated_ids,
@@ -1134,7 +1134,7 @@ impl App {
                     .stroke(Stroke::new(1.0, pal.sidebar_border))
                     .inner_margin(egui::Margin::symmetric(if compact { 10 } else { 12 }, 18)),
             )
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
                     ui.painter().rect_filled(r, CornerRadius::same(7), pal.accent);
@@ -1229,7 +1229,7 @@ impl App {
                 top: 18,
                 bottom: 12,
             }))
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 style::workspace_background(ui);
                 ui.horizontal(|ui| {
                     let mut profile = self.cfg.active_profile.clone();

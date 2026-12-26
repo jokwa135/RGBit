@@ -108,16 +108,6 @@ impl Falchion {
         }
         Ok(())
     }
-
-    /// Write the current mode to the keyboard's flash so it survives power-off.
-    /// Not called automatically: flash has limited write cycles.
-    pub fn save_to_flash(&self) -> Result<()> {
-        self.send(&[0x50, 0x55])
-    }
-
-    pub fn codes(&self) -> &[u8] {
-        &self.codes
-    }
 }
 
 /// Keyboard speed scale: 255 = slowest .. 0 = fastest (OpenRGB default 30).

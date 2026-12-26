@@ -246,56 +246,52 @@ pub fn discover(timeout: Duration) -> Vec<LifxDiscovery> {
     let start = Instant::now();
 
     while start.elapsed() < timeout {
-        match sock.recv_from(&mut buf) {
-            Ok((n, src)) => {
-                let Some((hdr, payload)) = decode_packet(&buf[..n]) else {
-                    continue;
-                };
-                let mut mac = [0u8; 6];
-                mac.copy_from_slice(&hdr.target[0..6]);
+        if let Ok((n, src)) = sock.recv_from(&mut buf) {
+            let Some((hdr, payload)) = decode_packet(&buf[..n]) else {
+                continue;
+            };
+            let mut mac = [0u8; 6];
+            mac.copy_from_slice(&hdr.target[0..6]);
 
-                match hdr.pkt_type {
-                    PKT_STATE_SERVICE => {
-                        let Some((service, raw_port)) = decode_state_service(payload) else {
-                            continue;
-                        };
-                        if service != 1 {
-                            continue;
-                        }
-                        let port = u16::try_from(raw_port)
-                            .ok()
-                            .filter(|&p| p != 0)
-                            .unwrap_or(DEFAULT_PORT);
-                        let host = src.ip().to_string();
-
-                        let entry = devices.entry(mac).or_insert_with(|| LifxDiscovery {
-                            host: host.clone(),
-                            port,
-                            mac,
-                            label: String::new(),
-                        });
-                        entry.host = host;
-                        entry.port = port;
-
-                        if entry.label.is_empty() {
-                            let label_req =
-                                build_get_label(DEFAULT_SOURCE, mac_to_target(mac), seq);
-                            seq = seq.wrapping_add(1);
-                            let _ = sock.send_to(&label_req, SocketAddr::new(src.ip(), port));
-                        }
+            match hdr.pkt_type {
+                PKT_STATE_SERVICE => {
+                    let Some((service, raw_port)) = decode_state_service(payload) else {
+                        continue;
+                    };
+                    if service != 1 {
+                        continue;
                     }
-                    PKT_STATE_LABEL => {
-                        let label = decode_state_label(payload);
-                        if !label.is_empty() {
-                            if let Some(entry) = devices.get_mut(&mac) {
-                                entry.label = label;
-                            }
-                        }
+                    let port = u16::try_from(raw_port)
+                        .ok()
+                        .filter(|&p| p != 0)
+                        .unwrap_or(DEFAULT_PORT);
+                    let host = src.ip().to_string();
+
+                    let entry = devices.entry(mac).or_insert_with(|| LifxDiscovery {
+                        host: host.clone(),
+                        port,
+                        mac,
+                        label: String::new(),
+                    });
+                    entry.host = host;
+                    entry.port = port;
+
+                    if entry.label.is_empty() {
+                        let label_req = build_get_label(DEFAULT_SOURCE, mac_to_target(mac), seq);
+                        seq = seq.wrapping_add(1);
+                        let _ = sock.send_to(&label_req, SocketAddr::new(src.ip(), port));
                     }
-                    _ => {}
                 }
+                PKT_STATE_LABEL => {
+                    let label = decode_state_label(payload);
+                    if !label.is_empty() {
+                        if let Some(entry) = devices.get_mut(&mac) {
+                            entry.label = label;
+                        }
+                    }
+                }
+                _ => {}
             }
-            Err(_) => {}
         }
     }
 

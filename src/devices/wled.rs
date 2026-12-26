@@ -120,17 +120,14 @@ pub fn discover(timeout: Duration) -> Vec<DiscoveredWled> {
     let start = Instant::now();
     let mut buf = [0u8; 1500];
     while start.elapsed() < timeout {
-        match sock.recv_from(&mut buf) {
-            Ok((n, src)) if n > 12 => {
-                if let SocketAddr::V4(v4) = src {
-                    // Confirm packet mentions "wled" before probing.
-                    let lower = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
-                    if lower.contains("wled") {
-                        ips.insert(v4.ip().to_string());
-                    }
+        if let Ok((n, SocketAddr::V4(v4))) = sock.recv_from(&mut buf) {
+            if n > 12 {
+                // Confirm packet mentions "wled" before probing.
+                let lower = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                if lower.contains("wled") {
+                    ips.insert(v4.ip().to_string());
                 }
             }
-            _ => {}
         }
     }
 
@@ -157,6 +154,7 @@ pub struct WledDevice {
 }
 
 impl WledDevice {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: String,
         name: String,

@@ -20,6 +20,7 @@ pub struct UsbDeviceKey {
     pub serial: String,
 }
 
+#[cfg(test)]
 impl UsbDeviceKey {
     pub fn new(vid: u16, pid: u16, serial: impl Into<String>) -> Self {
         Self {
@@ -87,10 +88,12 @@ impl DebounceTracker {
         }
     }
 
+    #[cfg(test)]
     pub fn committed(&self) -> &BTreeSet<UsbDeviceKey> {
         &self.committed
     }
 
+    #[cfg(test)]
     pub fn has_pending(&self) -> bool {
         self.pending.is_some()
     }

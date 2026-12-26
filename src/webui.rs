@@ -140,15 +140,10 @@ fn serve_asset(path: &str) -> (&'static [u8], &'static str) {
         "/fonts/Azonix.otf" => (include_bytes!("../assets/asus/Azonix.otf"), "font/otf"),
         "/fonts/Satoshi-Variable.ttf" => (include_bytes!("../assets/asus/Satoshi-Variable.ttf"), "font/ttf"),
         "/fonts/Orbitron-Medium.ttf" => (include_bytes!("../assets/asus/Orbitron-Medium.ttf"), "font/ttf"),
-        "/fonts/TradeGothic-Bold.ttf" => (include_bytes!("../assets/asus/TradeGothic-Bold.ttf"), "font/ttf"),
-        "/fonts/ROGFonts-Regular.ttf" => (include_bytes!("../assets/asus/ROGFonts-Regular.ttf"), "font/ttf"),
-        "/fonts/StrixLC-Bold.otf" => (include_bytes!("../assets/asus/StrixLC-Bold.otf"), "font/otf"),
         "/rgbit-mark.png" => (include_bytes!("../assets/rgbit-mark.png"), "image/png"),
-        "/rgbit-mark.svg" => (include_bytes!("../assets/rgbit-mark.svg"), "image/svg+xml"),
         "/asus/logo_rog.png" => (include_bytes!("../assets/asus/logo_rog.png"), "image/png"),
         "/asus/logo_tuf.png" => (include_bytes!("../assets/asus/logo_tuf.png"), "image/png"),
         "/asus/logo_asus.png" => (include_bytes!("../assets/asus/logo_asus.png"), "image/png"),
-        "/asus/rog_eye.png" => (include_bytes!("../assets/asus/rog_eye_crop.png"), "image/png"),
         "/asus/rtx3060_card.png" => (include_bytes!("../assets/asus/rtx3060_card.png"), "image/png"),
         "/asus/rtx3060_leds_mask.png" => (include_bytes!("../assets/asus/rtx3060_leds_mask.png"), "image/png"),
         "/asus/falchion_base.png" => (include_bytes!("../assets/asus/falchion_base.png"), "image/png"),
@@ -163,8 +158,6 @@ fn serve_asset(path: &str) -> (&'static [u8], &'static str) {
         "/asus/light_strip_leds_mask.png" => (include_bytes!("../assets/asus/light_strip_leds_mask.png"), "image/png"),
         "/asus/tuf_h3_card.png" => (include_bytes!("../assets/asus/tuf_h3_card.png"), "image/png"),
         "/asus/rgb_header.svg" => (include_bytes!("../assets/asus/rgb_header.svg"), "image/svg+xml"),
-        "/asus/falchion_layout.svg" => (include_bytes!("../assets/asus/falchion_layout.svg"), "image/svg+xml"),
-        "/asus/falchion_touchbar.svg" => (include_bytes!("../assets/asus/falchion_touchbar.svg"), "image/svg+xml"),
         "/asus/gladius_top.svg" => (include_bytes!("../assets/asus/gladius_top.svg"), "image/svg+xml"),
         "/asus/gladius_side.svg" => (include_bytes!("../assets/asus/gladius_side.svg"), "image/svg+xml"),
         "/asus/gladius_leftbutton_h.svg" => (include_bytes!("../assets/asus/gladius_leftbutton_h.svg"), "image/svg+xml"),
@@ -184,11 +177,9 @@ fn serve_asset(path: &str) -> (&'static [u8], &'static str) {
         "/asus/gladius_forward_h.svg" => (include_bytes!("../assets/asus/gladius_forward_h.svg"), "image/svg+xml"),
         "/asus/gladius_forward_p.svg" => (include_bytes!("../assets/asus/gladius_forward_p.svg"), "image/svg+xml"),
         "/asus/icn_headset.svg" => (include_bytes!("../assets/asus/icn_headset.svg"), "image/svg+xml"),
-        "/asus/icn_aura.svg" => (include_bytes!("../assets/asus/icn_aura.svg"), "image/svg+xml"),
         "/asus/icn_key.svg" => (include_bytes!("../assets/asus/icn_key.svg"), "image/svg+xml"),
         "/asus/icn_macro.svg" => (include_bytes!("../assets/asus/icn_macro.svg"), "image/svg+xml"),
         "/asus/icn_mouse.svg" => (include_bytes!("../assets/asus/icn_mouse.svg"), "image/svg+xml"),
-        "/asus/icn_launch.svg" => (include_bytes!("../assets/asus/icn_launch.svg"), "image/svg+xml"),
         "/asus/icn_shortcut.svg" => (include_bytes!("../assets/asus/icn_shortcut.svg"), "image/svg+xml"),
         "/asus/icn_media.svg" => (include_bytes!("../assets/asus/icn_media.svg"), "image/svg+xml"),
         "/asus/icn_disable.svg" => (include_bytes!("../assets/asus/icn_disable.svg"), "image/svg+xml"),
@@ -588,7 +579,7 @@ impl HostState {
                 engine.send(&info.id, Cmd::Effect(global.effect, global.speed));
             }
         }
-        engine.set_animation((!animated_ids.is_empty()).then(|| crate::engine::Animation {
+        engine.set_animation((!animated_ids.is_empty()).then_some(crate::engine::Animation {
             effect: global.effect,
             speed: global.speed,
             device_ids: animated_ids,
@@ -1537,10 +1528,18 @@ impl HostState {
                         url,
                         "https://github.com/jokwa135/RGBit" | "https://buymeacoffee.com/jokwa135"
                     ) {
-                        let _ = std::process::Command::new("cmd")
-                            .args(["/C", "start", "", url])
-                            .creation_flags_hidden()
-                            .spawn();
+                        let open_w: Vec<u16> = "open\0".encode_utf16().collect();
+                        let url_w: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+                        unsafe {
+                            windows_sys::Win32::UI::Shell::ShellExecuteW(
+                                std::ptr::null_mut(),
+                                open_w.as_ptr(),
+                                url_w.as_ptr(),
+                                std::ptr::null(),
+                                std::ptr::null(),
+                                windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                            );
+                        }
                     }
                 }
             }
@@ -1691,11 +1690,9 @@ impl HostState {
                         } else {
                             match crate::discover::instantiate_custom(&spec) {
                                 Ok(dev) => {
-                                    let added_info = if let Some(ref engine) = *self.engine.lock().unwrap() {
-                                        Some(engine.add_device(dev))
-                                    } else {
-                                        None
-                                    };
+                                    let added_info = (*self.engine.lock().unwrap())
+                                        .as_ref()
+                                        .map(|engine| engine.add_device(dev));
                                     if let Some(info) = added_info {
                                         self.devices.retain(|d| d.id != info.id);
                                         self.devices.push(info);
@@ -1829,11 +1826,9 @@ impl HostState {
                                     self.cfg.custom_devices.push(spec);
                                     wired_count += 1;
                                 } else if let Ok(dev) = crate::discover::instantiate_custom(&spec) {
-                                    let added = if let Some(ref engine) = *self.engine.lock().unwrap() {
-                                        Some(engine.add_device(dev))
-                                    } else {
-                                        None
-                                    };
+                                    let added = (*self.engine.lock().unwrap())
+                                        .as_ref()
+                                        .map(|engine| engine.add_device(dev));
                                     if let Some(info) = added {
                                         self.devices.retain(|d| d.id != info.id);
                                         self.devices.push(info);
@@ -2059,6 +2054,7 @@ impl HostState {
             .clone();
 
         json!({
+            "version": env!("CARGO_PKG_VERSION"),
             "started": self.started,
             "dark_mode": self.cfg.dark_mode,
             "show_brands": self.cfg.show_brands,
@@ -2459,17 +2455,31 @@ pub fn run(args: &[String]) {
     }
     let window = wb.build(&event_loop).expect("create RGBit window");
 
-    // Keep WebView2 user-data portable (uses D:\AI\Temp\Cache when available on this workstation,
-    // otherwise falls back next to the executable so other users never fail on missing drives).
+    // Keep WebView2 user-data clean: use D:\AI\Temp\Cache on this dev workstation when present;
+    // otherwise use %LOCALAPPDATA%\RGBit\WebView2 for Program Files installs or next to the exe
+    // for portable folders.
     let cache_root = PathBuf::from(r"D:\AI\Temp\Cache");
+    let app_dir = crate::bus::pawnio::app_dir();
+    let app_dir_lower = app_dir.to_string_lossy().to_ascii_lowercase();
+    let in_program_files = app_dir_lower.contains("program files");
     let data_dir = if cache_root.is_dir() {
         cache_root.join(if preview {
             "RGBit-WebView2-Preview"
         } else {
             "RGBit-WebView2"
         })
+    } else if in_program_files {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or(app_dir)
+            .join("RGBit")
+            .join(if preview {
+                "WebView2-Preview"
+            } else {
+                "WebView2"
+            })
     } else {
-        crate::bus::pawnio::app_dir().join(if preview {
+        app_dir.join(if preview {
             "webview-preview"
         } else {
             "webview-data"

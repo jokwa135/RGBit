@@ -97,7 +97,7 @@ fn main() {
 fn single_instance() -> Option<windows_sys::Win32::Foundation::HANDLE> {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
     use windows_sys::Win32::System::Threading::CreateMutexA;
-    let h = unsafe { CreateMutexA(std::ptr::null(), 1, b"Local\\rgbit-single-instance\0".as_ptr()) };
+    let h = unsafe { CreateMutexA(std::ptr::null(), 1, c"Local\\rgbit-single-instance".as_ptr().cast()) };
     if h.is_null() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         None
     } else {

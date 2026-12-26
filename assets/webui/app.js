@@ -4194,7 +4194,7 @@
         <div class="ws-title-group">
           <svg class="rail-svg" style="opacity:0.9;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <h1 class="ws-title">Settings</h1>
-          <span class="ws-meta">v0.3.0</span>
+          <span class="ws-meta">v${esc(state.version || '1.0.0')}</span>
         </div>
       </header>
 
@@ -4205,7 +4205,7 @@
             <div class="col" style="gap:2px;">
               <div class="row" style="gap:8px;align-items:baseline;">
                 <span class="brand-wordmark" style="font-size:19px;"><span class="bw-r">R</span><span class="bw-g">G</span><span class="bw-b">B</span><span class="bw-it" style="font-size:17.5px;">it</span></span>
-                <span class="about-ver mono">v0.3.0</span>
+                <span class="about-ver mono">v${esc(state.version || '1.0.0')}</span>
               </div>
               <span class="sec-label" style="margin:0;">About</span>
             </div>

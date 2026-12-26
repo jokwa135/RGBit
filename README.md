@@ -1,89 +1,62 @@
-# RGBit
+<div align="center">
+  <img src="assets/rgbit.png" alt="RGBit" width="96" />
+  <h1>RGBit</h1>
+  <p><strong>Native Windows RGB lighting, peripheral, macro, and cooling controller.</strong><br/>
+  Standalone multi-protocol device discovery, zero vendor bloatware, offline UI, and no account required.</p>
 
-Native Windows RGB lighting, peripheral, macro, and cooling controller with standalone multi-protocol device discovery and custom device wiring, plus the separate **RGBit Remote** infrared app. Offline WebView2 UI, profiles, zero external daemons, and no account.
+  <p>
+    <a href="https://github.com/jokwa135/RGBit/releases"><img src="https://img.shields.io/github/v/release/jokwa135/RGBit?style=flat-square" alt="Latest Release" /></a>
+    <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square" alt="Windows x64" />
+    <a href="COPYING-GPL3"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="GPL-3.0" /></a>
+    <a href="https://buymeacoffee.com/jokwa"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
+  </p>
+</div>
 
-## Hardware & Discovery
+---
 
-RGBit supports both built-in hardware drivers and universal standalone discovery via the **Devices -> Discover & Wire** hub:
+## Highlights
 
-| Transport / Driver | Support |
+- **Universal Lighting & Live Sync**: Shared or per-device effects (Static, Breathing, Spectrum, Wave, Strobe, Starry Night, Comet, Flash & Dash), master brightness with headroom boost, per-key keyboard painting, 24-segment strip painter, plus opt-in Audio Pulse, Audio Band, Screen Ambient, and CPU/GPU Thermal Live Sync.
+- **16-Protocol Standalone Discovery & Custom Wiring**: Built-in **Devices -> Discover** hub scans USB HID, Dynamic Lighting (LampArray), WLED, Govee, LIFX, Yeelight, Bluetooth LE strips, and Serial COM ports, plus 16 one-click wiring presets, custom USB HID packet templates, and shareable JSON setup bundles.
+- **Peripherals & Macro Studio**: Native USB HID drivers for keyboards, mice, and headsets (DPI stages, polling rate, debounce, lift-off, battery & sleep, key remaps, and multi-step macro recording/binding).
+- **Cooling & Thermal Monitoring**: Motherboard Super I/O fan sensors and NVIDIA multi-GPU temperature & fan curve control with safety floors, sensor-loss 100% fallback, and startup-state restoration on exit.
+- **Custom Device Identity & Visuals**: Rename any device, toggle brand badges or 3D/silhouette visuals, upload your own device photos (`PNG`, `JPG`, `WebP`, `SVG`), and switch smoothly between pure dark and studio light themes.
+- **Companion IR Controller (`rgbit-ir.exe`)**: Separate non-elevated sound-card infrared remote app for learning, importing (NEC / Pronto), and transmitting 38 kHz IR signals.
+
+## Supported Hardware & Protocols
+
+| Category | Protocols & Drivers |
 |---|---|
-| USB HID LampArray (`UsagePage 0x59`) | Any Windows Dynamic Lighting compatible keyboard, mouse, strip, or accessory |
-| Built-in ASUS USB HID | ROG Falchion Ace (`0B05:1A64`), ROG Gladius III Wireless (`0B05:197F`), TUF Gaming H3 Wireless (`0B05:1963`) |
-| Network (LAN) | WLED (mDNS auto-discovery + UDP DDP realtime), Govee LAN (multicast discovery + UDP) |
-| Bluetooth LE | ELK-BLEDOM, MELK, Triones / HappyLighting, MagicHome BLE light strips |
-| Serial (USB-CDC) | Adalight COM port strips (Arduino, ESP32, RP2040) |
-| Custom USB HID | User-wired VID/PID + hex packet template (`{r}`, `{g}`, `{b}`, `{br}`) with live test pulse |
-| Motherboard & RAM (SMBus) | ENE Aura SMBus via PawnIO (real board name from BIOS registry) |
-| GPU (I2C & Cooling) | NVIDIA NVAPI full GPU model name, ENE GPU I2C lighting, and GPU fan control |
-| Motherboard Cooling | ITE Super I/O monitoring via PawnIO (editable fan labels; manual PWM gated to verified chips) |
+| **Standard USB Lighting** | USB HID LampArray (`UsagePage 0x59` / Windows Dynamic Lighting compatible devices) |
+| **USB Peripherals** | ASUS Aura HID (ROG Falchion Ace, ROG Gladius III Wireless, TUF H3 Wireless), Logitech G HID++ 2.0, Razer Chroma HID, Corsair iCUE HID, SteelSeries Prism HID, QMK / VIA OpenRGB HID |
+| **Network (LAN / Wi-Fi)** | WLED (mDNS + UDP DDP), Govee LAN (multicast + UDP), LIFX LAN (UDP v2), Yeelight LAN (SSDP + JSON-RPC), Art-Net 4 (DMX UDP), sACN E1.31 (DMX multicast/unicast) |
+| **Bluetooth & Serial** | BLE strips (ELK-BLEDOM, MELK, Triones / HappyLighting, MagicHome) and Serial Adalight (`COM` / Arduino / ESP32 / RP2040) |
+| **Custom Hardware** | Custom USB HID VID/PID + hex packet template (`{r}`, `{g}`, `{b}`, `{br}`) with live test pulse |
+| **Motherboard & RAM** | ENE Aura SMBus over AMD PIIX4 and Intel I801 via signed [PawnIO](https://pawnio.eu/) kernel driver |
+| **GPU & Cooling** | NVIDIA multi-GPU NVAPI (full model names, ENE GPU I2C lighting, thermal & fan curves), ITE (`IT8655E`–`IT8792E`, PWM gated to verified chips) & Nuvoton (`NCT6775F`–`NCT6799D`, read-only monitoring) Super I/O |
 
-Users can toggle **Show Brands** and **Peripheral Visuals** globally in Settings or Devices, and override any device's display name, brand, category, visual silhouette, or visibility.
+> **Note:** Hardware detection and register readback do not guarantee physical LED or hub output on every third-party device. Close competing RGB or fan controllers before running RGBit.
 
-Detection and register readback do not establish physical hub or lighting response.
+## Installation
 
-## Lighting
+Download the latest release from [GitHub Releases](https://github.com/jokwa135/RGBit/releases):
 
-The interface uses a light ceramic workspace, white controls and a compact ink navigation rail. Startup geometry is fitted to the current monitor's usable work area, including portrait displays and display scaling. The preferred controller size is 1040 by 720 logical points, with a smaller resize minimum where the work area permits. Narrow layouts reflow controls instead of hiding them beyond the window. Long pages have visible, non-floating scrollbars when scrolling is needed.
+- **Windows Installer (`RGBit-1.0.0-windows-x64-setup.exe`)**: Installs RGBit and RGBit Remote into `Program Files\RGBit`, creates Start Menu / optional Desktop shortcuts, and optionally registers logon autostart.
+- **Portable Archive (`RGBit-1.0.0-windows-x64-portable.zip`)**: Extract anywhere and run `rgbit.exe`. Keeps `config.json`, `device-images/`, and logs beside the executable.
 
-Select a device on the setup canvas or below it. Memory modules are grouped. Devices can follow the shared effect or use independent effects. The keyboard also supports per-key painting and correction. The motherboard inspector exposes both RGB headers with independent names and settings.
+### Hardware Driver Requirements
 
-Master brightness is at the top of Lighting. **100% preserves previous output**. The lower range dims; 100-200% boosts available colour headroom without changing hue. A colour already at its channel limit cannot get brighter without changing hue. This does not increase electrical power. Device trims independently reduce output. Boost precedes the breathing envelope so breathing is preserved.
+- **Motherboard, RAM, and Super I/O fans**: Install the signed [PawnIO](https://pawnio.eu/) driver and keep `PawnIOLib.dll`, `SmbusPIIX4.bin`, and `LpcIO.bin` beside `rgbit.exe` (included in both the installer and portable zip).
+- **Permissions & Storage**: `rgbit.exe` requests administrator elevation for SMBus/Super I/O access. Portable installs save settings beside the executable; non-elevated runs from read-only directories (such as `Program Files`) automatically fall back to `%APPDATA%\RGBit`.
 
-The canvas shows commanded colours, not measured LEDs. Preview mode uses labelled synthetic devices without hardware access. Reduced motion stops the on-screen animation, not the physical effect.
+## RGBit Remote (`rgbit-ir.exe`)
 
-A 12V header cannot identify connected light names, counts or presence. A splitter shares one colour signal. A proprietary hub can require external-sync mode; its physical response remains a separate verification boundary.
+Launch `rgbit-ir.exe` directly or from **Settings -> Remote**. It runs without administrator privileges and stores buttons in `ir-config.json`.
 
-## Peripheral controls (development)
-
-The Peripherals page adds Falchion native Reactive, Ripple, Starry Night, Quicksand, Current and Rain Drop effects, two-color/background controls, and Gladius Reactive, Comet, battery-state lighting, direction and independent supported zone effects. Native lighting changes are transient and do not write flash; shared lighting can replace them.
-
-Input controls target one key or button at a time. The mouse editor lists all eight slots with named current bindings, mouse actions, keyboard keys (including F13–F24), and Disabled. Read current device settings before applying. Apply compares the displayed profile and all eight bindings with fresh reads, saves a durable original-state backup, rechecks, changes only the selected slot, and verifies all bindings before and after flash save. Left click must remain on at least one slot. Restore previous restores the last UI button edit for the same device and profile only if every binding still matches that edit. Immutable backups are kept in `mouse-binding-backups` beside the executable, including after restore. Failed acknowledgements report uncertainty without automatic retry or rollback.
-
-Battery & sleep shows the last read battery level, charging state and sleep interval, with an explicit Apply for sleep and low-battery warning settings. Unavailable optional sensor or lighting queries do not hide readable bindings or battery data. Additional mouse controls include onboard profiles, four DPI stages, polling, angle snapping, debounce and lift-off. Changing lift-off also resets surface calibration and requires an explicit acknowledgement.
-
-Keyboard controls provide all 67 remappable physical keys (Fn is firmware-controlled), function/navigation/media destinations, preset shortcuts, custom combinations of up to four distinct keys, and four application-launch slots. Keyboard bindings cannot be read back, so an acknowledgement is not proof of a working key; Restore selected key to itself resets only that key. Application paths are saved, but listeners require explicit enablement each run and accept executable paths, not shell commands.
-
-Live lighting is opt-in per selected peripheral: audio pulse, audio band color, primary-display ambient sampling, and CPU-temperature color with adjustable thresholds. It uses output loopback, not microphone input, and records nothing. Stop or Lights off releases the input. These modes require RGBit to remain running. They are not yet available across motherboard/RAM/GPU in this development pass.
-
-Read-only checks on 2026-11-07 succeeded for both profiles, all eight Gladius bindings, battery/sleep, sensor settings and all three mouse lighting zones. Mouse lighting replies do not echo the requested zone selector; matching now follows G-Helper's command-only header rule. The earlier general firmware rejection was not reproduced. No input, power or lighting settings were written during verification. Physical input behavior, setting persistence and visible native lighting effects remain unverified.
-
-To set the non-Enter thumb button from the UI, open the new `target\release\rgbit.exe`, select Peripherals (the lower keyboard icon), choose ROG Gladius III Wireless, then click Read current device settings. In Mouse buttons select whichever of Slot 3 Side back or Slot 4 Side forward does not show Enter. Choose F13 in New binding and click Apply selected button. On 2026-11-07, Slot 3 already read Enter and Slot 4 already read F13, so no change was needed. Restore previous applies only to changes made by this UI, not the separate CLI backup below.
-
-### Gladius thumb button for Howl push-to-talk
-
-After building the release, quit RGBit from its tray menu, close other mouse/RGB controllers, wake the mouse and select 2.4 GHz mode. In PowerShell:
+- Supports learning via a 3-second recording or importing 38 kHz Pronto / NEC codes.
+- Stereo float audio output at 48 kHz (dual back-to-back IR LEDs) or 96 kHz (direct 38 kHz carrier). Use only with an IR LED cable, never speakers or headphones.
 
 ```powershell
-& D:\AI\Projects\RGBit\tools\mouse-f13.cmd apply
-```
-
-This reads the active profile and all eight bindings, requires exactly one thumb button to be Enter, and maps the other to F13. It refuses unreadable, rejected, ambiguous or changed state and multiple matching dongles. Only the selected binding and the G-Helper profile-save command are sent. It never sends DPI, lighting, profile-selection or reset commands. It checks every binding and the active profile before saving and again afterward. Close competing controllers to avoid concurrent changes.
-
-The original binding is saved and synced to `target\release\gladius-thumb-f13-backup.json` before writing. Keep that file. To restore the exact original binding, run `& D:\AI\Projects\RGBit\tools\mouse-f13.cmd undo`. Undo requires the same device path/serial, active profile and otherwise unchanged bindings. It preserves the backup for reuse. Neither command automatically retries after a failure. A failed acknowledgement or read-back can leave device state uncertain; inspect it before another attempt.
-
-Use `& D:\AI\Projects\RGBit\tools\mouse-f13.cmd inspect` for one read-only bindings query. The command result is printed and saved to `target\release\gladius-thumb-f13-result.txt`. These commands bypass the GUI, general device detection and the lighting engine. The launcher works with PowerShell script execution disabled and does not change the execution policy. The normal release retains its administrator manifest, so Windows can request elevation. After a successful apply, select F13 in Howl and check that holding/releasing this button controls push-to-talk and the other thumb button still sends Enter. Read-back does not establish physical key behavior.
-
-## Cooling
-
-RPM, PWM setting and temperature are separate signals. On this PC, CPU_FAN carries a chassis fan and is labelled accordingly. Unused headers can report zero RPM. Motherboard PWM cannot control an unrelated six-fan hub.
-
-Manual control has safety floors, 100% fallback on missing CPU temperature, overheat hysteresis, register readback and visible errors. Quit requests restoration of captured startup settings and reports restoration failures. Close competing monitoring software. Offline tests do not prove physical cooling.
-
-## RGBit Remote
-
-Open `rgbit-ir.exe` or use RGBit's Settings. Remote does not require administrator privileges; audio is no longer part of the main controller.
-
-1. Open **IR cable & audio setup** and select output/input devices. Use only the IR LED cable, not speakers or headphones.
-2. Learn a button with a three-second recording, or import a 38 kHz Pronto / NEC code.
-3. Name the remote/button and save. Saved buttons support rename, removal and undo.
-4. Move the cable to the selected output before sending. An audio-send success does not prove receiver response.
-
-Sending requires stereo floating-point audio, at least 48 kHz. At 96 kHz the carrier is 38 kHz. At 48 kHz, two LEDs wired back-to-back are required. Ground is unused. Real learning and transmission depend on the sound card and physical cable; these need physical verification.
-
-Legacy IR settings from a sibling `config.json` are imported without modifying that file. Remote saves separately to `ir-config.json`. Corrupt settings are preserved. Signals are bounded to 2048 positive pulses and five seconds.
-
-```text
 rgbit-ir.exe list
 rgbit-ir.exe devices
 rgbit-ir.exe output-info "Audio endpoint name"
@@ -92,32 +65,31 @@ rgbit-ir.exe send "Fan hub/Power" --dry-run
 rgbit-ir.exe send "Fan hub/Power"
 ```
 
-Only the last command sends audio. Qualify duplicate button names with their remote. RGBit Settings can optionally bind `Remote/Button` to Lights off.
+## Build & Verify
 
-## Installation and settings
+Requires Rust (stable MSVC toolchain on Windows) and WebView2 Runtime (preinstalled on Windows 10/11).
 
-Keep `PawnIOLib.dll`, `SmbusPIIX4.bin` and `LpcIO.bin` beside `rgbit.exe`. The [PawnIO](https://pawnio.eu/) driver must be installed for motherboard, memory and fan access. The main app requests administrator rights. Close other RGB controllers first.
+```powershell
+# Lint (zero-warning gate)
+$env:RGBAPP_NO_MANIFEST = "1"
+cargo clippy --workspace --all-targets -- -D warnings
 
-Keep existing `config.json` beside the new executable when upgrading. Archives exclude personal settings. Configuration uses atomic replacement and a previous-file backup. Invalid configuration is preserved instead of silently replaced. Save errors are shown.
+# Run unit & UI layout tests (non-elevated, hardware-safe)
+cargo test --workspace -- --test-threads=1
 
-Files are next to the executables: `config.json`, `rgbit.log`, `ir-config.json` and `ir.log`. `RGBIT_CONFIG` / `RGBIT_IR_CONFIG` support isolated testing. Closing hides the window to its tray; Quit ends the app. Start with Windows uses RGBit's existing scheduled task.
-
-## Build and verification
-
-```bash
+# Release build (elevated admin manifest)
+Remove-Item Env:RGBAPP_NO_MANIFEST -ErrorAction SilentlyContinue
 cargo build --workspace --release
-RGBAPP_NO_MANIFEST=1 cargo test --workspace -- --test-threads=1
-RGBAPP_NO_MANIFEST=1 cargo build --workspace --features shots
-python -I tools/verify_native.py --output D:/AI/Outputs/RGBit/qa/new-empty-folder
-python -I tools/package.py --output D:/AI/Outputs/RGBit/new-empty-release-folder
+
+# Build Windows x64 Installer + Portable ZIP + SHA256SUMS (requires Inno Setup 6)
+powershell -ExecutionPolicy Bypass -File installer\build-release.ps1 -Version "1.0.0" -OutDir ".\release-1.0.0"
 ```
 
-`RGBAPP_NO_MANIFEST=1` is for non-elevated testing, not shipping. Native screenshot tests run the real interfaces off-screen with isolated synthetic settings and do not take focus. Three hardware-only tests are intentionally ignored in the ordinary suite; they require elevation, an idle controller and, where specified, physical observation. Preserve/restore all affected state before any write experiment.
+> `RGBAPP_NO_MANIFEST=1` is strictly for non-elevated local testing and CI. Release builds must be compiled without it so the administrator manifest is embedded.
 
-The screenshot matrix covers every page at 1040x720, 900x1538 (the installed portrait viewport), 900x640 and 720x560, plus synthetic warning/error/manual states, long profile names and simulated 150% UI zoom. Screenshot builds wait ten frames for layout and scaling to settle before capturing. Simulated UI zoom is not proof of a native per-monitor DPI transition. Width regressions also exercise the actual application renderer and fan controls headlessly. The main release retains its administrator manifest.
+## License & Credits
 
-`tools/prepare_assets.py` regenerates fonts and icons. Normal builds use local assets without downloads. Packaging uses the hardware support files already in `dist`.
-
-## License
-
-The combined main controller, including the peripheral implementation adapted from [G-Helper v0.288](https://github.com/seerge/g-helper/tree/v0.288) by seerge and contributors, is distributed under GPL-3.0 (`COPYING-GPL3`). The original GPL-2.0-or-later license is retained in `LICENSE`; the separate Remote app remains GPL-2.0-or-later. Device protocols also derive from [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB); fan register mapping follows LibreHardwareMonitor. Hardware support binaries originate from the existing OpenRGB/PawnIO installation. Geist and Geist Mono use the SIL Open Font License, included in `assets/*-OFL.txt` and packaged under `licenses/`.
+- **RGBit** is distributed under the **GNU General Public License v3.0** ([COPYING-GPL3](COPYING-GPL3)), incorporating peripheral protocol knowledge adapted from [G-Helper](https://github.com/seerge/g-helper) (GPL-3.0).
+- **RGBit Remote (`ir-remote`)** remains under **GPL-2.0-or-later** ([LICENSE](LICENSE)).
+- Device protocol references derive from [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB); Super I/O register layouts follow [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor); low-level hardware access uses [PawnIO](https://pawnio.eu/).
+- Bundled Geist and Geist Mono fonts are licensed under the SIL Open Font License (`assets/*-OFL.txt`).

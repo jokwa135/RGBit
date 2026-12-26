@@ -154,11 +154,6 @@ pub fn send(device: &str, timings: &[u32]) -> Result<()> {
     Ok(())
 }
 
-/// A steady carrier for `secs` seconds, for checking the LED with a phone camera.
-pub fn test_carrier(device: &str, secs: f32) -> Result<()> {
-    send(device, &[(secs * 1e6) as u32])
-}
-
 /// Records `secs` seconds from the input and extracts IR mark/space timings.
 pub fn record(device: &str, secs: f32) -> Result<Vec<u32>> {
     let d = find(device, false)?;
@@ -271,7 +266,7 @@ fn decode_envelope(x: &[f32], rate: f64) -> Result<Vec<u32>> {
             merged.push(d);
         }
     }
-    if merged.len() % 2 == 0 {
+    if merged.len().is_multiple_of(2) {
         merged.pop(); // end on a mark
     }
     if merged.len() < 3 {

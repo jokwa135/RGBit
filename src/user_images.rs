@@ -11,14 +11,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 
 const MAX_STEM_LEN: usize = 64;
-const MAX_B64_CHARS: usize = ((MAX_IMAGE_BYTES + 2) / 3) * 4;
+const MAX_B64_CHARS: usize = MAX_IMAGE_BYTES.div_ceil(3) * 4;
 const ALLOWED_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Default storage directory next to the RGBit executable (`<app_dir>/device-images`).
+/// Default storage directory for custom peripheral images (`<data_dir>/device-images`).
 pub fn default_images_dir() -> PathBuf {
-    crate::bus::pawnio::app_dir().join("device-images")
+    crate::bus::pawnio::data_dir().join("device-images")
 }
 
 /// Convert an arbitrary device ID into a deterministic, traversal-safe ASCII filename stem
@@ -35,11 +35,9 @@ pub fn sanitize_device_key(device_id: &str) -> String {
         if lower.is_ascii_lowercase() || lower.is_ascii_digit() || lower == '-' {
             stem.push(lower);
             last_was_sep = false;
-        } else if lower == '_' || !stem.is_empty() {
-            if !last_was_sep {
-                stem.push('_');
-                last_was_sep = true;
-            }
+        } else if (lower == '_' || !stem.is_empty()) && !last_was_sep {
+            stem.push('_');
+            last_was_sep = true;
         }
     }
 
@@ -370,12 +368,12 @@ fn skip_xml_prolog(mut s: &str) -> &str {
                 Some(end) => s = &rest[end + 3..],
                 None => return "",
             }
-        } else if s.as_bytes().len() >= 2 && s.as_bytes()[0] == b'<' && s.as_bytes()[1] == b'?' {
+        } else if s.len() >= 2 && s.as_bytes()[0] == b'<' && s.as_bytes()[1] == b'?' {
             match s[2..].find("?>") {
                 Some(end) => s = &s[2 + end + 2..],
                 None => return "",
             }
-        } else if s.as_bytes().len() >= 9 && s.as_bytes()[..9].eq_ignore_ascii_case(b"<!doctype") {
+        } else if s.len() >= 9 && s.as_bytes()[..9].eq_ignore_ascii_case(b"<!doctype") {
             match s.find('>') {
                 Some(end) => s = &s[end + 1..],
                 None => return "",
@@ -512,7 +510,7 @@ mod tests {
     fn encode_base64(bytes: &[u8]) -> String {
         const TABLE: &[u8; 64] =
             b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
         for chunk in bytes.chunks(3) {
             let b0 = chunk[0];
             let b1 = *chunk.get(1).unwrap_or(&0);

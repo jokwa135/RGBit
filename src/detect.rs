@@ -29,8 +29,8 @@ pub fn board_name() -> String {
     let ok = unsafe {
         RegGetValueA(
             HKEY_LOCAL_MACHINE,
-            b"HARDWARE\\DESCRIPTION\\System\\BIOS\0".as_ptr(),
-            b"BaseBoardProduct\0".as_ptr(),
+            c"HARDWARE\\DESCRIPTION\\System\\BIOS".as_ptr().cast(),
+            c"BaseBoardProduct".as_ptr().cast(),
             RRF_RT_REG_SZ,
             std::ptr::null_mut(),
             buf.as_mut_ptr() as *mut _,

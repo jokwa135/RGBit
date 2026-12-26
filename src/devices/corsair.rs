@@ -211,10 +211,8 @@ pub struct SteelSeriesDevice {
 impl SteelSeriesDevice {
     fn send_zone_color(&self, zone: u8, color: Rgb) -> Result<()> {
         let pkt = build_steelseries_rgb_packet(self.cmd, zone, color);
-        if self.dev.send_feature_report(&pkt).is_err() {
-            if self.dev.write(&pkt)? == 0 {
-                bail!("SteelSeries HID write failed");
-            }
+        if self.dev.send_feature_report(&pkt).is_err() && self.dev.write(&pkt)? == 0 {
+            bail!("SteelSeries HID write failed");
         }
         Ok(())
     }

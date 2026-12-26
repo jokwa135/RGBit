@@ -26,6 +26,43 @@ pub fn app_dir() -> PathBuf {
         .unwrap_or_default()
 }
 
+fn dir_is_writable(dir: &std::path::Path) -> bool {
+    let probe = dir.join(format!(".rgbit-write-test-{}", std::process::id()));
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Writable user-data directory for config, logs, and custom device images.
+/// Keeps portable data next to the executable when `config.json` already exists or the folder is
+/// writable, and falls back to `%APPDATA%\RGBit` when launched non-elevated from a read-only
+/// directory such as `Program Files`.
+pub fn data_dir() -> PathBuf {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let exe_dir = app_dir();
+        if exe_dir.join("config.json").exists() || dir_is_writable(&exe_dir) {
+            return exe_dir;
+        }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let dir = PathBuf::from(appdata).join("RGBit");
+            if std::fs::create_dir_all(&dir).is_ok() {
+                return dir;
+            }
+        }
+        exe_dir
+    })
+    .clone()
+}
+
 struct Lib {
     _lib: Library,
     open: FnOpen,

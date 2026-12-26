@@ -3011,7 +3011,7 @@ dependencies = [
 
 [[package]]
 name = "rgbit"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -3032,7 +3032,7 @@ dependencies = [
 
 [[package]]
 name = "rgbit-ir"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "cpal",

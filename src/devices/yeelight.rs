@@ -57,7 +57,7 @@ pub fn build_bright_command(req_id: u32, brightness: u8) -> String {
 
 fn decode_base64_str(input: &str) -> Option<String> {
     let s = input.trim();
-    if s.len() < 4 || s.len() % 4 != 0 {
+    if s.len() < 4 || !s.len().is_multiple_of(4) {
         return None;
     }
     let val = |b: u8| -> Option<u8> {
@@ -72,7 +72,7 @@ fn decode_base64_str(input: &str) -> Option<String> {
     };
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
-    for (idx, chunk) in bytes.chunks_exact(4).enumerate() {
+    for (idx, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
         let is_last = idx + 1 == bytes.len() / 4;
         let a = val(chunk[0])?;
         let b = val(chunk[1])?;

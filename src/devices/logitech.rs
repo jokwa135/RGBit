@@ -272,7 +272,7 @@ pub fn decode_unified_battery_1004(reply: &[u8]) -> Option<(u8, bool)> {
 fn kind_from_hidpp_type(device_type: u8, fallback_name: &str) -> DeviceKind {
     match device_type {
         0 | 2 => DeviceKind::Keyboard,
-        3 | 4 | 5 => DeviceKind::Mouse,
+        3..=5 => DeviceKind::Mouse,
         8 => DeviceKind::Headset,
         _ => infer_logitech_kind(fallback_name),
     }
@@ -387,10 +387,7 @@ fn ping_hidpp20(dev: &HidDevice, dev_idx: u8) -> bool {
         let req_short = build_ping_report(dev_idx, ping_val);
         exchange_report(dev, &req_short, dev_idx, 0x00, func_sw)
     });
-    match reply {
-        Some(r) if r[2] == 0x00 && r[4] >= 2 && r[6] == ping_val => true,
-        _ => false,
-    }
+    matches!(reply, Some(r) if r[2] == 0x00 && r[4] >= 2 && r[6] == ping_val)
 }
 
 fn query_device_name_and_type(dev: &HidDevice, dev_idx: u8) -> (Option<String>, Option<u8>) {

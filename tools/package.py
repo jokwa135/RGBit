@@ -1,6 +1,6 @@
-"""Stage a portable build without exporting this PC's saved settings.
+"""Stage a portable build without exporting saved local settings.
 Build: cargo build --workspace --release
-Run: python -I tools/package.py --output D:/AI/Outputs/RGBit/release-0.2.0
+Run: python -I tools/package.py --output ./release-1.0.0
 """
 import argparse
 from pathlib import Path

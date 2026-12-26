@@ -216,10 +216,8 @@ impl RgbDevice for LampArrayDevice {
             let end = (idx + 8).min(total);
             let complete = end >= total;
             let pkt = build_multi_update(idx, &colors[idx..end], complete);
-            if self.dev.send_feature_report(&pkt).is_err() {
-                if self.dev.write(&pkt).is_err() {
-                    bail!("LampArray write failed");
-                }
+            if self.dev.send_feature_report(&pkt).is_err() && self.dev.write(&pkt).is_err() {
+                bail!("LampArray write failed");
             }
             idx = end;
         }

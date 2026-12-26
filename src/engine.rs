@@ -260,7 +260,7 @@ fn animate(workers: Arc<RwLock<Vec<Worker>>>, anim: Arc<Mutex<Option<Animation>>
         };
         let list = workers.read();
         n += 1;
-        if n % 300 == 0 {
+        if n.is_multiple_of(300) {
             let lat: Vec<String> = list
                 .iter()
                 .map(|w| {
@@ -375,7 +375,7 @@ fn run(
 /// Append a timestamped line to rgbit.log next to the exe (kept small).
 pub fn log_line(msg: &str) {
     use std::io::Write;
-    let path = crate::bus::pawnio::app_dir().join("rgbit.log");
+    let path = crate::bus::pawnio::data_dir().join("rgbit.log");
     if std::fs::metadata(&path)
         .map(|m| m.len() > 512 * 1024)
         .unwrap_or(false)
@@ -431,7 +431,16 @@ impl Engine {
 
     /// Fake multi-brand device list for `--preview` (UI screenshots): touches no hardware.
     pub fn preview() -> Self {
-        let fake: &[(&str, &str, Transport, Option<&str>, DeviceKind, usize, DeviceCapabilities)] = &[
+        type PreviewSpec<'a> = (
+            &'a str,
+            &'a str,
+            Transport,
+            Option<&'a str>,
+            DeviceKind,
+            usize,
+            DeviceCapabilities,
+        );
+        let fake: &[PreviewSpec<'_>] = &[
             (
                 "ROG Falchion Ace",
                 "ASUS ROG",

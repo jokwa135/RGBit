@@ -524,6 +524,7 @@ mod tests {
             0,
         );
         let bytes = rpt.to_bytes();
+        #[allow(clippy::identity_op)]
         let expected_crc: u8 =
             0x09 ^ 0x0F ^ 0x02 ^ 0x01 ^ 0x00 ^ 0x01 ^ 0x00 ^ 0x00 ^ 0x01 ^ 0xFF ^ 0x10 ^ 0x20;
         assert_eq!(bytes[88], expected_crc);

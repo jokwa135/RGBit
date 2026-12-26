@@ -118,6 +118,7 @@ pub struct Ene {
     addr: u8,
     kind: DeviceKind,
     name: String,
+    #[allow(dead_code)]
     pub version: String,
     direct_reg: u16,
     effect_reg: u16,

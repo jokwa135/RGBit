@@ -17,15 +17,37 @@ pub struct Config {
     pub buttons: Vec<Button>,
 }
 
+fn dir_is_writable(dir: &std::path::Path) -> bool {
+    let probe = dir.join(".rgbit-write-probe");
+    if std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .is_ok()
+    {
+        let _ = std::fs::remove_file(&probe);
+        true
+    } else {
+        false
+    }
+}
+
 impl Config {
     pub fn path() -> PathBuf {
-        std::env::var_os("RGBIT_IR_CONFIG")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                std::env::current_exe()
-                    .unwrap_or_default()
-                    .with_file_name("ir-config.json")
-            })
+        if let Some(p) = std::env::var_os("RGBIT_IR_CONFIG") {
+            return PathBuf::from(p);
+        }
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .unwrap_or_default();
+        if exe_dir.join("ir-config.json").exists() || dir_is_writable(&exe_dir) {
+            return exe_dir.join("ir-config.json");
+        }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return PathBuf::from(appdata).join("RGBit").join("ir-config.json");
+        }
+        exe_dir.join("ir-config.json")
     }
     pub fn load() -> Result<Self> {
         let path = Self::path();
