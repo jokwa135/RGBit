@@ -56,15 +56,6 @@ jobs:
         run: |
           .\installer\build-release.ps1 -Version "${{ steps.ver.outputs.version }}" -OutDir "${{ github.workspace }}\release-out" -SkipBuild
 
-      - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: rgbit-windows-x64
-          path: |
-            release-out/RGBit-*-windows-x64-setup.exe
-            release-out/RGBit-*-windows-x64-portable.zip
-            release-out/SHA256SUMS.txt
-
       - name: Publish GitHub Release
         if: startsWith(steps.ver.outputs.tag, 'v')
         uses: softprops/action-gh-release@v2
