@@ -1,6 +1,6 @@
 [package]
 name = "rgbit"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Native Windows RGB, peripheral, and cooling controller with multi-protocol device discovery and custom wiring"

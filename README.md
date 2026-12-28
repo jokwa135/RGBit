@@ -77,8 +77,8 @@ RGBit integrates out of the box with **[ISLEit](https://github.com/jokwa135/isle
 
 Grab the latest release from [GitHub Releases](https://github.com/jokwa135/RGBit/releases):
 
-- **Windows Installer (`RGBit-1.0.0-windows-x64-setup.exe`)**: Installs RGBit and RGBit Remote into `Program Files\RGBit`, creates Start Menu / optional Desktop shortcuts, and optionally enables logon autostart.
-- **Portable Archive (`RGBit-1.0.0-windows-x64-portable.zip`)**: Extract anywhere and run `rgbit.exe` — keeps `config.json`, `device-images/`, and logs beside the executable.
+- **Windows Installer (`RGBit-1.0.1-windows-x64-setup.exe`)**: Installs RGBit and RGBit Remote into `Program Files\RGBit`, creates Start Menu / optional Desktop shortcuts, and optionally enables logon autostart.
+- **Portable Archive (`RGBit-1.0.1-windows-x64-portable.zip`)**: Extract anywhere and run `rgbit.exe` — keeps `config.json`, `device-images/`, and logs beside the executable.
 
 > Motherboard, RAM, and Super I/O fan access uses the signed [PawnIO](https://pawnio.eu/) driver (runtime modules included in both the installer and portable archive). Close competing RGB or fan controllers before running RGBit.
 
@@ -97,7 +97,7 @@ Remove-Item Env:RGBAPP_NO_MANIFEST -ErrorAction SilentlyContinue
 cargo build --workspace --release
 
 # Build Windows x64 Setup EXE + Portable ZIP + SHA256SUMS (Inno Setup 6)
-powershell -ExecutionPolicy Bypass -File installer\build-release.ps1 -Version "1.0.0"
+powershell -ExecutionPolicy Bypass -File installer\build-release.ps1 -Version "1.0.1"
 ```
 
 ## License
