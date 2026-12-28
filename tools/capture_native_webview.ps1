@@ -28,12 +28,15 @@ public static class WinCapture {
 function Test-BitmapBlank($bmp) {
     $w = $bmp.Width
     $h = $bmp.Height
+    # Sample inside the workspace area (right of the 214px rail) so an unhydrated shell fails the check
     $pts = @(
-        @( [int]($w * 0.15), [int]($h * 0.20) ),
-        @( [int]($w * 0.50), [int]($h * 0.50) ),
-        @( [int]($w * 0.85), [int]($h * 0.25) ),
-        @( [int]($w * 0.25), [int]($h * 0.80) ),
-        @( [int]($w * 0.75), [int]($h * 0.75) )
+        @( [int]($w * 0.30), [int]($h * 0.25) ),
+        @( [int]($w * 0.45), [int]($h * 0.35) ),
+        @( [int]($w * 0.55), [int]($h * 0.50) ),
+        @( [int]($w * 0.70), [int]($h * 0.30) ),
+        @( [int]($w * 0.85), [int]($h * 0.45) ),
+        @( [int]($w * 0.40), [int]($h * 0.72) ),
+        @( [int]($w * 0.78), [int]($h * 0.75) )
     )
     $first = $bmp.GetPixel($pts[0][0], $pts[0][1]).ToArgb()
     foreach ($p in $pts) {
@@ -117,3 +120,5 @@ Capture-Case "gladius_dark"           @("--preview", "--theme=dark",  "--nav=dev
 Capture-Case "headset_dark"           @("--preview", "--theme=dark",  "--nav=device:preview-8")
 Capture-Case "settings_dark"          @("--preview", "--theme=dark",  "--nav=settings")
 Capture-Case "settings_light"         @("--preview", "--theme=light", "--nav=settings")
+Capture-Case "about_dark"             @("--preview", "--theme=dark",  "--nav=about")
+Capture-Case "about_light"            @("--preview", "--theme=light", "--nav=about")

@@ -16,8 +16,6 @@ pub struct DiscoveredWled {
     pub host: String,
     pub name: String,
     pub leds: usize,
-    #[allow(dead_code)]
-    pub version: String,
 }
 
 /// Build a standard DDP (Distributed Display Protocol) packet for a slice of LEDs.
@@ -82,16 +80,10 @@ pub fn probe_host(host: &str, timeout: Duration) -> Result<DiscoveredWled> {
         .and_then(|x| x.as_u64())
         .unwrap_or(30)
         .clamp(1, 2048) as usize;
-    let version = v
-        .get("ver")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
     Ok(DiscoveredWled {
         host: host.to_string(),
         name,
         leds,
-        version,
     })
 }
 

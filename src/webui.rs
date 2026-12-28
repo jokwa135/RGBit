@@ -1,7 +1,7 @@
 //! Native Windows WebView2 commercial UI host (wry + tao).
-//! 100% offline: serves embedded HTML/CSS/JS, Geist fonts, and static ASUS Armoury Crate
+//! 100% offline: serves embedded HTML/CSS/JS, GoldmanUI font, and static hardware
 //! SVG/PNG assets over an in-process custom protocol (`rgbit`) with zero open ports and
-//! zero ASUS background processes or internet access.
+//! zero background vendor services or internet access.
 
 use crate::color::{Gain, Rgb};
 use crate::config::{Config, CustomDeviceSpec, CustomProtocol, DeviceSettings, Lighting, SavedMacro};
@@ -14,6 +14,7 @@ use crate::fans::{
     aggressive_curve, default_curve, gpu_curve_aggressive, gpu_curve_balanced, min_duty, FanMode,
     FanPanel,
 };
+use crate::isleit::{hex_accent, IsleItBridge, WidgetState};
 use crate::launcher::Launcher;
 use crate::live_lighting::{LiveInput, Mode as LiveMode};
 use crate::macro_runner::{hid_trigger_for_slot, MacroRunner};
@@ -137,9 +138,8 @@ fn serve_asset(path: &str) -> (&'static [u8], &'static str) {
         "" | "/" | "/index.html" => (include_bytes!("../assets/webui/index.html"), "text/html; charset=utf-8"),
         "/style.css" => (include_bytes!("../assets/webui/style.css"), "text/css; charset=utf-8"),
         "/app.js" => (include_bytes!("../assets/webui/app.js"), "application/javascript; charset=utf-8"),
-        "/fonts/Azonix.otf" => (include_bytes!("../assets/asus/Azonix.otf"), "font/otf"),
-        "/fonts/Satoshi-Variable.ttf" => (include_bytes!("../assets/asus/Satoshi-Variable.ttf"), "font/ttf"),
-        "/fonts/Orbitron-Medium.ttf" => (include_bytes!("../assets/asus/Orbitron-Medium.ttf"), "font/ttf"),
+        "/fonts/GoldmanUI-Regular.ttf" => (include_bytes!("../assets/fonts/GoldmanUI-Regular.ttf"), "font/ttf"),
+        "/rgbit.png" => (include_bytes!("../assets/rgbit.png"), "image/png"),
         "/rgbit-mark.png" => (include_bytes!("../assets/rgbit-mark.png"), "image/png"),
         "/asus/logo_rog.png" => (include_bytes!("../assets/asus/logo_rog.png"), "image/png"),
         "/asus/logo_tuf.png" => (include_bytes!("../assets/asus/logo_tuf.png"), "image/png"),
@@ -225,6 +225,7 @@ struct HostState {
     last_live_frame: Option<Instant>,
     launcher: Option<Launcher>,
     macro_runner: Option<MacroRunner>,
+    isleit: Option<IsleItBridge>,
     notice: String,
     toast: String,
     toast_seq: u64,
@@ -385,6 +386,17 @@ impl HostState {
         } else {
             MacroRunner::start(&cfg.mouse_macro_binds, &cfg.macros)
         };
+        let isleit = if preview {
+            None
+        } else {
+            let c = cfg.profile().global.effect.still_color();
+            let accent = if c == Rgb::BLACK {
+                "#E6002E".to_string()
+            } else {
+                hex_accent(c.r, c.g, c.b)
+            };
+            IsleItBridge::start(accent)
+        };
         let discovery = if preview {
             crate::discover::preview_report()
         } else {
@@ -410,6 +422,7 @@ impl HostState {
             last_live_frame: None,
             launcher: None,
             macro_runner,
+            isleit,
             notice,
             toast: String::new(),
             toast_seq: 0,
@@ -424,6 +437,78 @@ impl HostState {
     fn set_toast(&mut self, msg: impl Into<String>) {
         self.toast = msg.into();
         self.toast_seq += 1;
+    }
+
+    fn active_accent_hex(&self) -> String {
+        let c = self.cfg.profile().global.effect.still_color();
+        if !self.lights_enabled || c == Rgb::BLACK {
+            "#E6002E".into()
+        } else {
+            hex_accent(c.r, c.g, c.b)
+        }
+    }
+
+    fn sync_isleit(&mut self) {
+        if self.isleit.is_none() {
+            return;
+        }
+        let effect_label = if !self.lights_enabled {
+            "Lights Off".to_string()
+        } else if self.live.is_some() {
+            match self.live_mode {
+                LiveMode::AudioPulse => "Audio Pulse".to_string(),
+                LiveMode::AudioColor => "Audio Spectrum".to_string(),
+                LiveMode::Screen => "Screen Ambient".to_string(),
+                LiveMode::Temperature => "Thermal".to_string(),
+            }
+        } else {
+            match self.cfg.profile().global.effect {
+                Effect::Off => "Lights Off".to_string(),
+                Effect::Static(_) => "Static".to_string(),
+                Effect::Breathing(_) => "Breathing".to_string(),
+                Effect::Spectrum => "Color Cycle".to_string(),
+                Effect::Wave => "Rainbow".to_string(),
+                Effect::Strobe(_) => "Strobing".to_string(),
+                Effect::Jump => "Jump".to_string(),
+                Effect::Fade => "Fade".to_string(),
+                Effect::StarryNight(_) => "Starry Night".to_string(),
+                Effect::Comet(_) => "Comet".to_string(),
+                Effect::FlashDash(_) => "Flash & Dash".to_string(),
+            }
+        };
+        let value = format!("{effect_label} · {}", self.cfg.active_profile);
+        let cpu = self.fans.cpu_temperature().map(|t| format!("CPU {}°C", t.round() as i32));
+        let gpu = self
+            .fans
+            .status
+            .gpus
+            .first()
+            .or(self.fans.status.gpu.as_ref())
+            .and_then(|g| g.temp_c)
+            .map(|t| format!("GPU {t}°C"));
+        let sub = match (cpu, gpu) {
+            (Some(c), Some(g)) => format!("{c} · {g}"),
+            (Some(c), None) => c,
+            (None, Some(g)) => g,
+            (None, None) => format!("{} devices", self.devices.len()),
+        };
+        let accent = self.active_accent_hex();
+        let pulse = self.lights_enabled
+            && (self.live.is_some() || crate::engine::is_animated(self.cfg.profile().global.effect));
+        if let Some(ref mut bridge) = self.isleit {
+            bridge.push_widget(WidgetState {
+                value,
+                sub,
+                accent,
+                pulse,
+            });
+        }
+    }
+
+    fn isleit_toast(&self, value: impl Into<String>) {
+        if let Some(ref bridge) = self.isleit {
+            bridge.toast("RGBit", value, self.active_accent_hex());
+        }
     }
 
     fn save_cfg(&mut self) {
@@ -708,6 +793,8 @@ impl HostState {
                         self.save_cfg();
                         self.apply_all();
                         self.set_toast(format!("Loaded profile \"{name}\""));
+                        self.sync_isleit();
+                        self.isleit_toast(format!("Profile: {name}"));
                     }
                 }
             }
@@ -747,8 +834,12 @@ impl HostState {
                     if en {
                         self.lights_enabled = true;
                         self.apply_all();
+                        self.sync_isleit();
+                        self.isleit_toast("Lights On");
                     } else {
                         self.lights_off(proxy);
+                        self.sync_isleit();
+                        self.isleit_toast("Lights Off");
                     }
                 }
             }
@@ -778,6 +869,8 @@ impl HostState {
                     _ => Effect::Static(color),
                 };
                 let lighting = Lighting { effect, speed };
+                let prev_effect = self.cfg.profile().global.effect;
+                let preset_name = v.get("preset").and_then(Value::as_str).map(String::from);
                 self.lights_enabled = true;
                 if target == "all" {
                     self.cfg.profile_mut().global = lighting;
@@ -806,6 +899,19 @@ impl HostState {
                 }
                 self.save_cfg();
                 self.apply_all();
+                if target == "all" {
+                    let accent = self.active_accent_hex();
+                    if let Some(ref bridge) = self.isleit {
+                        bridge.update_accent(accent);
+                    }
+                    self.sync_isleit();
+                    if let Some(pname) = preset_name {
+                        self.isleit_toast(pname);
+                    } else if std::mem::discriminant(&prev_effect) != std::mem::discriminant(&effect) {
+                        let fx_name = v.get("effect").and_then(Value::as_str).unwrap_or("Static");
+                        self.isleit_toast(fx_name);
+                    }
+                }
             }
             "setDeviceSynced" => {
                 if let (Some(id), Some(synced)) = (
@@ -993,6 +1099,14 @@ impl HostState {
                     Ok(live) => {
                         self.live = Some(live);
                         self.set_toast("Live Reactive Sync started");
+                        self.sync_isleit();
+                        let label = match mode {
+                            LiveMode::AudioPulse => "Audio Pulse",
+                            LiveMode::AudioColor => "Audio Spectrum",
+                            LiveMode::Screen => "Screen Ambient",
+                            LiveMode::Temperature => "Thermal Sync",
+                        };
+                        self.isleit_toast(label);
                     }
                     Err(e) => self.set_toast(format!("Could not start Live Sync: {e}")),
                 }
@@ -1027,6 +1141,7 @@ impl HostState {
                 self.live = None;
                 self.apply_all();
                 self.set_toast("Live Sync stopped");
+                self.sync_isleit();
             }
             "peripheralInspect" => {
                 if let Some(id) = v.get("id").and_then(Value::as_str) {
@@ -2625,6 +2740,7 @@ pub fn run(args: &[String]) {
                         }
                         if host.started {
                             host.apply_all();
+                            host.sync_isleit();
                             if window_visible {
                                 host.push(&webview);
                             }
@@ -2633,6 +2749,7 @@ pub fn run(args: &[String]) {
                 }
                 UserEvent::FanTick => {
                     host.fans.poll();
+                    host.sync_isleit();
                     if window_visible {
                         host.push(&webview);
                     }
@@ -2710,13 +2827,20 @@ pub fn run(args: &[String]) {
                 }
                 UserEvent::TrayOff => {
                     host.lights_off(&proxy);
+                    host.sync_isleit();
+                    host.isleit_toast("Lights Off");
                     if window_visible {
                         host.push(&webview);
                     }
                 }
                 UserEvent::TrayQuit => {
                     match host.fans.shutdown() {
-                        Ok(()) => *control_flow = ControlFlow::Exit,
+                        Ok(()) => {
+                            if let Some(ref mut bridge) = host.isleit {
+                                bridge.shutdown();
+                            }
+                            *control_flow = ControlFlow::Exit;
+                        }
                         Err(e) => {
                             window.set_visible(true);
                             crate::tray::bring_window_to_front(window.hwnd() as _);

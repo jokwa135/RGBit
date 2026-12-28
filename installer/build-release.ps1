@@ -54,16 +54,11 @@ foreach ($hw in @('PawnIOLib.dll', 'SmbusPIIX4.bin', 'SmbusI801.bin', 'LpcIO.bin
     }
 }
 
-# Docs, license, icon, font licenses (never copy personal config.json or logs)
-foreach ($doc in @('README.md', 'LICENSE', 'COPYING-GPL3')) {
+# Docs, license, icon, third-party notices (never copy personal config.json or logs)
+foreach ($doc in @('README.md', 'LICENSE', 'COPYING-GPL3', 'THIRD_PARTY_NOTICES.md')) {
     Copy-Item -Force (Join-Path $Root $doc) (Join-Path $Stage $doc)
 }
 Copy-Item -Force (Join-Path $Root 'assets\rgbit.ico') (Join-Path $Stage 'rgbit.ico')
-$LicDir = Join-Path $Stage 'licenses'
-New-Item -ItemType Directory -Force -Path $LicDir | Out-Null
-Get-ChildItem (Join-Path $Root 'assets') -Filter '*-OFL.txt' | ForEach-Object {
-    Copy-Item -Force $_.FullName (Join-Path $LicDir $_.Name)
-}
 
 # Safety verify no personal files leaked
 $leaked = Get-ChildItem $Stage -Recurse -File | Where-Object { $_.Name -in @('config.json', 'config.json.backup', 'ir-config.json', 'rgbit.log', 'detect.txt') }

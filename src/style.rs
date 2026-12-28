@@ -1,4 +1,4 @@
-//! Commercial Light & Dark design system with embedded Geist typography
+//! Commercial Light & Dark design system with embedded GoldmanUI typography
 //! and 64x64 anti-aliased SDF monochrome icons.
 
 use crate::color::Rgb;
@@ -37,41 +37,41 @@ pub struct Palette {
 }
 
 pub const DARK_PALETTE: Palette = Palette {
-    bg: Color32::from_rgb(13, 16, 20),
-    sidebar: Color32::from_rgb(10, 13, 17),
-    sidebar_border: Color32::from_rgb(30, 36, 46),
-    card: Color32::from_rgb(20, 24, 31),
-    card_hi: Color32::from_rgb(28, 34, 44),
-    border: Color32::from_rgb(38, 46, 59),
-    text: Color32::from_rgb(238, 242, 247),
-    muted: Color32::from_rgb(138, 150, 168),
-    accent: Color32::from_rgb(230, 25, 56),
-    accent_hi: Color32::from_rgb(44, 21, 28),
-    icon: Color32::from_rgb(216, 224, 235),
-    stage: Color32::from_rgb(11, 14, 18),
-    stage_border: Color32::from_rgb(38, 46, 59),
+    bg: Color32::from_rgb(10, 10, 10),
+    sidebar: Color32::from_rgb(6, 6, 6),
+    sidebar_border: Color32::from_rgb(30, 30, 30),
+    card: Color32::from_rgb(20, 20, 20),
+    card_hi: Color32::from_rgb(30, 30, 30),
+    border: Color32::from_rgb(42, 42, 42),
+    text: Color32::from_rgb(245, 245, 245),
+    muted: Color32::from_rgb(152, 152, 152),
+    accent: Color32::from_rgb(230, 0, 46),
+    accent_hi: Color32::from_rgb(42, 16, 22),
+    icon: Color32::from_rgb(224, 224, 224),
+    stage: Color32::from_rgb(13, 13, 13),
+    stage_border: Color32::from_rgb(38, 38, 38),
     ok: Color32::from_rgb(34, 197, 94),
     warn: Color32::from_rgb(245, 158, 11),
     bad: Color32::from_rgb(239, 68, 68),
 };
 
 pub const LIGHT_PALETTE: Palette = Palette {
-    bg: Color32::from_rgb(242, 244, 247),
-    sidebar: Color32::from_rgb(255, 255, 255),
-    sidebar_border: Color32::from_rgb(218, 224, 232),
+    bg: Color32::from_rgb(245, 245, 245),
+    sidebar: Color32::from_rgb(236, 236, 236),
+    sidebar_border: Color32::from_rgb(220, 220, 220),
     card: Color32::from_rgb(255, 255, 255),
-    card_hi: Color32::from_rgb(237, 241, 246),
-    border: Color32::from_rgb(214, 221, 230),
-    text: Color32::from_rgb(22, 30, 38),
-    muted: Color32::from_rgb(92, 105, 120),
-    accent: Color32::from_rgb(212, 20, 50),
+    card_hi: Color32::from_rgb(240, 240, 240),
+    border: Color32::from_rgb(218, 218, 218),
+    text: Color32::from_rgb(17, 17, 17),
+    muted: Color32::from_rgb(110, 110, 110),
+    accent: Color32::from_rgb(204, 0, 41),
     accent_hi: Color32::from_rgb(252, 236, 239),
-    icon: Color32::from_rgb(42, 53, 66),
-    stage: Color32::from_rgb(17, 21, 28),
-    stage_border: Color32::from_rgb(45, 54, 68),
+    icon: Color32::from_rgb(40, 40, 40),
+    stage: Color32::from_rgb(20, 20, 20),
+    stage_border: Color32::from_rgb(46, 46, 46),
     ok: Color32::from_rgb(21, 128, 61),
     warn: Color32::from_rgb(180, 83, 9),
-    bad: Color32::from_rgb(220, 38, 38),
+    bad: Color32::from_rgb(185, 28, 28),
 };
 
 pub fn is_dark() -> bool {
@@ -128,37 +128,36 @@ pub fn heading_font(size: f32) -> FontId {
     FontId::new(size, semibold())
 }
 
-/// Self-hosted, OFL-licensed Geist regular/semibold and Geist Mono numerals.
+/// Self-hosted, OFL-licensed GoldmanUI typography.
 fn install_fonts(ctx: &egui::Context) {
     let installed_id = egui::Id::unique("rgbit-fonts-installed");
     if ctx.data(|d| d.get_temp::<bool>(installed_id)).unwrap_or(false) {
         return;
     }
     let mut fonts = egui::FontDefinitions::default();
-    for (key, data) in [
-        ("geist", include_bytes!("../assets/Geist-400.ttf").as_slice()),
-        ("geist-semibold", include_bytes!("../assets/Geist-600.ttf").as_slice()),
-        ("geist-mono", include_bytes!("../assets/GeistMono-400.ttf").as_slice()),
-    ] {
-        fonts
-            .font_data
-            .insert(key.into(), Arc::new(egui::FontData::from_static(data)));
-    }
+    fonts.font_data.insert(
+        "goldman-ui".into(),
+        Arc::new(egui::FontData::from_static(include_bytes!(
+            "../assets/fonts/GoldmanUI-Regular.ttf"
+        ))),
+    );
     fonts
         .families
         .entry(FontFamily::Proportional)
         .or_default()
-        .insert(0, "geist".into());
+        .insert(0, "goldman-ui".into());
     let prop = fonts
         .families
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    let mut head = vec!["geist-semibold".to_string()];
-    head.extend(prop.clone());
-    fonts.families.insert(semibold(), head);
-    let mut m = vec!["geist-mono".to_string()];
-    m.extend(fonts.families.get(&FontFamily::Monospace).cloned().unwrap_or_default());
+    fonts.families.insert(semibold(), prop);
+    let mut m = fonts
+        .families
+        .get(&FontFamily::Monospace)
+        .cloned()
+        .unwrap_or_default();
+    m.push("goldman-ui".into());
     fonts.families.insert(FontFamily::Name("mono".into()), m);
     ctx.set_fonts(fonts);
     ctx.data_mut(|d| d.insert_temp(installed_id, true));
@@ -181,9 +180,9 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool) {
     visuals.panel_fill = pal.bg;
     visuals.window_fill = pal.card;
     visuals.extreme_bg_color = if dark {
-        Color32::from_rgb(10, 13, 17)
+        Color32::from_rgb(6, 6, 6)
     } else {
-        Color32::from_rgb(235, 239, 244)
+        Color32::from_rgb(236, 236, 236)
     };
     visuals.faint_bg_color = pal.card_hi;
     visuals.override_text_color = Some(pal.text);
@@ -198,9 +197,9 @@ pub fn apply_theme(ctx: &egui::Context, dark: bool) {
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, pal.border);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, pal.text);
     visuals.widgets.hovered.bg_fill = if dark {
-        Color32::from_rgb(36, 43, 56)
+        Color32::from_rgb(38, 38, 38)
     } else {
-        Color32::from_rgb(226, 232, 240)
+        Color32::from_rgb(228, 228, 228)
     };
     visuals.widgets.hovered.weak_bg_fill = visuals.widgets.hovered.bg_fill;
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, pal.accent);

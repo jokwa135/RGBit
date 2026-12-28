@@ -1,8 +1,17 @@
-Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+# Third-Party Notices
+
+RGBit incorporates a bundled font and builds upon open-source hardware protocol references and drivers.
+
+## GoldmanUI font (SIL Open Font License 1.1)
+
+```text
+Copyright 2018 The Goldman Project Authors (https://github.com/magictype/goldman)
+
+GoldmanUI is a modified version of Goldman, adapted for user interfaces.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
+http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
@@ -37,7 +46,7 @@ copyright statement(s).
 distributed by the Copyright Holder(s).
 
 "Modified Version" refers to any derivative made by adding to, deleting,
-or substituting -- in part or in whole -- any of the components of the
+or substituting — in part or in whole — any of the components of the
 Original Version, by changing formats or by porting the Font Software to a
 new environment.
 
@@ -83,7 +92,7 @@ not met.
 
 DISCLAIMER
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
 OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
 COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
@@ -91,3 +100,11 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## Hardware Protocol References & Drivers
+
+- **G-Helper** (GPL-3.0): <https://github.com/seerge/g-helper> — peripheral HID protocol reference.
+- **OpenRGB** (GPL-2.0): <https://gitlab.com/CalcProgrammer1/OpenRGB> — device lighting protocol reference.
+- **LibreHardwareMonitor** (MPL-2.0): <https://github.com/LibreHardwareMonitor/LibreHardwareMonitor> — Super I/O fan and sensor register reference.
+- **PawnIO**: <https://pawnio.eu/> — signed kernel driver interface for SMBus and Super I/O access.

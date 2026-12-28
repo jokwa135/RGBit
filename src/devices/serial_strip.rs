@@ -19,8 +19,6 @@ use windows_sys::Win32::System::Registry::{
 #[derive(Clone, Debug)]
 pub struct SerialPortInfo {
     pub port: String,
-    #[allow(dead_code)]
-    pub device_path: String,
 }
 
 /// Enumerate active Windows serial COM ports from HKLM\HARDWARE\DEVICEMAP\SERIALCOMM.
@@ -58,16 +56,12 @@ pub fn list_ports() -> Vec<SerialPortInfo> {
         if kind != REG_SZ {
             continue;
         }
-        let dev_path = String::from_utf16_lossy(&name_buf[..name_len as usize]);
         let chars = (data_bytes as usize / 2).min(data_buf.len());
         let port = String::from_utf16_lossy(&data_buf[..chars])
             .trim_end_matches('\0')
             .to_string();
         if !port.is_empty() {
-            out.push(SerialPortInfo {
-                port,
-                device_path: dev_path,
-            });
+            out.push(SerialPortInfo { port });
         }
     }
     unsafe { RegCloseKey(hkey) };

@@ -12,8 +12,6 @@ pub const DEFAULT_CMD_PORT: u16 = 4003;
 #[derive(Clone, Debug)]
 pub struct DiscoveredGovee {
     pub ip: String,
-    #[allow(dead_code)]
-    pub device_id: String,
     pub sku: String,
 }
 
@@ -59,17 +57,12 @@ pub fn discover(timeout: Duration) -> Vec<DiscoveredGovee> {
                     .map(String::from)
                     .unwrap_or_else(|| src.ip().to_string());
                 if seen.insert(ip.clone()) {
-                    let device_id = data
-                        .and_then(|d| d.get("device"))
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
                     let sku = data
                         .and_then(|d| d.get("sku"))
                         .and_then(|x| x.as_str())
                         .unwrap_or("Govee LAN")
                         .to_string();
-                    out.push(DiscoveredGovee { ip, device_id, sku });
+                    out.push(DiscoveredGovee { ip, sku });
                 }
             }
         }

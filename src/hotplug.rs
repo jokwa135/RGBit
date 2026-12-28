@@ -172,11 +172,6 @@ impl HotPlugWatcher {
         Self::start(DEFAULT_POLL_INTERVAL, on_change)
     }
 
-    #[allow(dead_code)]
-    pub fn is_running(&self) -> bool {
-        !self.stop.load(Ordering::SeqCst) && self.handle.is_some()
-    }
-
     /// Signal the background thread to exit and wait for it to join.
     pub fn stop(&mut self) {
         {

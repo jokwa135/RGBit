@@ -506,6 +506,21 @@
     return `<span class="brand-chip ${corner ? 'corner' : ''}" style="--brand-col:${col};">${esc(b)}</span>`;
   }
 
+  function protocolLabel(p) {
+    return ({
+      LampArray: 'Dynamic Lighting',
+      HidTemplate: 'USB',
+      Wled: 'WLED',
+      GoveeLan: 'Govee',
+      LifxLan: 'LIFX',
+      YeelightLan: 'Yeelight',
+      ArtNet: 'Art-Net',
+      Sacn: 'sACN',
+      BleStrip: 'Bluetooth',
+      SerialAdalight: 'Serial',
+    })[p] || p;
+  }
+
   function kindIconSvg(kind) {
     switch (kind) {
       case 'Keyboard':
@@ -638,7 +653,7 @@
     if (!appliedInitialArgs && state) {
       appliedInitialArgs = true;
       const navArg = state.initial_nav;
-      if (navArg === 'cooling' || navArg === 'settings' || navArg === 'lighting' || navArg === 'macros' || navArg === 'devices') {
+      if (navArg === 'cooling' || navArg === 'settings' || navArg === 'about' || navArg === 'lighting' || navArg === 'macros' || navArg === 'devices') {
         ui.nav = navArg;
       } else if (navArg && navArg.startsWith('device:')) {
         ui.nav = navArg;
@@ -773,7 +788,7 @@
         }
         const subEl = row.querySelector('.fan-sub-val');
         if (subEl) {
-          const mLbl = item.mode.kind === 'fixed' ? `Fixed ${item.mode.fixed}%` : item.mode.kind === 'curve' ? 'Smart Curve' : 'BIOS Auto';
+          const mLbl = item.mode.kind === 'fixed' ? `Fixed ${item.mode.fixed}%` : item.mode.kind === 'curve' ? 'Smart Curve' : 'Auto';
           subEl.textContent = `${item.level != null ? `${item.level}% · ` : ''}${mLbl}`;
         }
       });
@@ -1015,6 +1030,7 @@
     else if (ui.nav === 'cooling') renderCooling(ws);
     else if (ui.nav === 'macros') renderMacros(ws);
     else if (ui.nav === 'settings') renderSettings(ws);
+    else if (ui.nav === 'about') renderAbout(ws);
     else if (ui.nav.startsWith('device:')) {
       const id = ui.nav.slice(7);
       const dev = (state.devices || []).find(d => d.id === id);
@@ -1025,7 +1041,7 @@
       else renderGenericDevice(ws, dev);
     }
     if (shouldAnimate && !state.reduce_motion) {
-      const mainPane = ws.querySelector('.canvas-pane, .studio-col, .preview-hero, .cooling-wrap, .macro-shell, .h3-showcase, .settings-grid');
+      const mainPane = ws.querySelector('.canvas-pane, .studio-col, .preview-hero, .cooling-wrap, .macro-shell, .h3-showcase, .settings-grid, .about-page');
       if (mainPane) mainPane.classList.add('view-enter');
       const insp = ws.querySelector('.inspector-pane');
       if (insp) insp.classList.add('insp-enter');
@@ -1359,9 +1375,10 @@
       devOrd.onchange = () => ipc('setDeviceColourOrder', { id: targetDev.id, order: devOrd.value });
     }
 
-    function sendLighting(effect, color, speed) {
+    function sendLighting(effect, color, speed, presetName) {
       if (state.live_active) ipc('liveStop');
       const payload = { target: ui.selectedAura, effect, r: color[0], g: color[1], b: color[2], speed };
+      if (presetName) payload.preset = presetName;
       if (targetDev && targetDev.kind === 'Ram') {
         ramDevs.forEach(r => ipc('setLighting', { ...payload, target: r.id }));
       } else {
@@ -1380,7 +1397,7 @@
         btn.onmouseleave = () => previewHardwareLighting({ targetId: ui.selectedAura, effect: targetLighting.effect, color: curColor });
       }
       btn.onclick = () => {
-        if (pr) sendLighting(pr.effect, pr.color, pr.speed);
+        if (pr) sendLighting(pr.effect, pr.color, pr.speed, pr.name);
       };
     });
     ws.querySelectorAll('[data-fx]').forEach(btn => {
@@ -2146,7 +2163,7 @@
             <div>
               <div class="sec-label">Selected Key</div>
               <div class="row-between">
-                <div class="obj-title azonix">${esc(kbKeyName(ui.kbSource))}</div>
+                <div class="obj-title">${esc(kbKeyName(ui.kbSource))}</div>
                 <span class="mono muted" style="font-size:11px;">0x${ui.kbSource.toString(16).toUpperCase()}</span>
               </div>
               ${state.keyboard_key_labels && state.keyboard_key_labels[String(ui.kbSource)] ? `<div class="muted" style="font-size:11.5px;margin-top:4px;"><strong style="color:var(--accent);">${esc(state.keyboard_key_labels[String(ui.kbSource)])}</strong></div>` : ''}
@@ -2565,7 +2582,7 @@
             <div>
               <div class="sec-label">Selected Button</div>
               <div class="row-between">
-                <div class="obj-title azonix">${esc(selMeta.name)}</div>
+                <div class="obj-title">${esc(selMeta.name)}</div>
                 <span class="tag">Slot ${selMeta.slot + 1}</span>
               </div>
               <div class="muted" style="font-size:11.5px;margin-top:4px;">Current: <strong style="color:var(--ink);">${esc(mouseActionName(bindings[selMeta.slot], selMeta.slot))}</strong></div>
@@ -3054,7 +3071,7 @@
         ${renderBrandBadge(dev.brand, true)}
         ${renderDeviceVisual(dev, col, fxCls, ledLvl)}
         <div class="preview-caption">
-          <span>BUS: <strong>${esc((dev.transport || 'Custom').toUpperCase())}</strong></span>
+          <span>LINK: <strong>${esc((dev.transport || 'Custom').toUpperCase())}</strong></span>
           <span>LEDS: <strong>${dev.led_count || 0}</strong></span>
           <span>EFFECT: <strong>${esc(l.effect.toUpperCase())}</strong></span>
           <span>COLOR: <strong id="gd-cap-hex">${hexStr(col)}</strong></span>
@@ -3275,7 +3292,7 @@
           <button id="dev-import-btn" class="btn sm ghost" type="button">Import</button>
           <button id="dev-export-btn" class="btn sm ghost" type="button">Export</button>
           <button id="dev-scan-btn" class="btn sm primary" type="button" ${state.scanning ? 'disabled' : ''}>
-            ${state.scanning ? '<span class="scan-spin"></span>Scanning' : 'Scan Buses'}
+            ${state.scanning ? '<span class="scan-spin"></span>Scanning' : 'Scan'}
           </button>
           <button id="dev-rescan-btn" class="btn sm" type="button" ${state.scanning ? 'disabled' : ''}>Rescan</button>
         </div>
@@ -3481,7 +3498,7 @@
                         <div class="discover-name">${esc(item.name)}</div>
                         <div class="discover-sub">
                           ${renderBrandBadge(item.brand, false)}
-                          <span>${esc(item.protocol)}</span>
+                          <span>${esc(protocolLabel(item.protocol))}</span>
                           <span>·</span>
                           <span>${esc(item.detail)}</span>
                         </div>
@@ -3494,7 +3511,7 @@
                   </div>`).join('') || `
                   <div class="muted" style="padding:48px 24px;text-align:center;">
                     <div style="font-weight:600;color:var(--ink-2);margin-bottom:8px;">No Devices</div>
-                    <button id="disc-empty-scan" class="btn sm primary" type="button">Scan Buses</button>
+                    <button id="disc-empty-scan" class="btn sm primary" type="button">Scan</button>
                   </div>`}
               </div>
             </div>
@@ -3528,7 +3545,7 @@
                   ['Sacn', 'sACN E1.31'],
                   ['BleStrip', 'Bluetooth Strip'],
                   ['SerialAdalight', 'Serial Adalight'],
-                  ['HidTemplate', 'Custom USB HID'],
+                  ['HidTemplate', 'Custom USB'],
                 ].map(([k, lbl]) => `<option value="${k}" ${w.protocol === k ? 'selected' : ''}>${lbl}</option>`).join('')}
               </select>
             </div>
@@ -3558,7 +3575,7 @@
               </div>
               <div class="wire-grid-2">
                 <div class="wire-field">
-                  <label>DDP Port</label>
+                  <label>Port</label>
                   <input id="w-port" class="input sm full mono" type="number" value="${w.port || 4048}" />
                 </div>
                 <div class="wire-field">
@@ -3574,7 +3591,7 @@
                   <input id="w-host" class="input sm full mono" placeholder="192.168.1.74" value="${esc(w.host)}" />
                 </div>
                 <div class="wire-field">
-                  <label>UDP Port</label>
+                  <label>Port</label>
                   <input id="w-port" class="input sm full mono" type="number" value="${w.port || 4003}" />
                 </div>
               </div>` : ''}
@@ -3919,11 +3936,11 @@
         </div>
         <div class="ws-actions">
           <div class="seg" role="group" aria-label="Cooling presets">
-            <button class="seg-btn" data-fpreset="auto" type="button">BIOS Auto</button>
+            <button class="seg-btn" data-fpreset="auto" type="button">Auto</button>
             <button class="seg-btn" data-fpreset="silent" type="button">Silent</button>
             <button class="seg-btn" data-fpreset="standard" type="button">Standard</button>
             <button class="seg-btn" data-fpreset="aggressive" type="button">Turbo</button>
-            <button class="seg-btn" data-fpreset="max" type="button">Full 100%</button>
+            <button class="seg-btn" data-fpreset="max" type="button">Max 100%</button>
           </div>
         </div>
       </header>
@@ -3949,7 +3966,7 @@
             <div class="fan-list">
               <div class="sec-label" style="padding:12px 16px 6px;margin:0;">Fan Channels</div>
               ${allFans.map(item => {
-                const mLbl = item.mode.kind === 'fixed' ? `Fixed ${item.mode.fixed}%` : item.mode.kind === 'curve' ? 'Smart Curve' : 'BIOS Auto';
+                const mLbl = item.mode.kind === 'fixed' ? `Fixed ${item.mode.fixed}%` : item.mode.kind === 'curve' ? 'Smart Curve' : 'Auto';
                 const dur = item.rpm > 0 ? Math.max(0.45, Math.min(3.5, 2800 / item.rpm)).toFixed(2) + 's' : '0s';
                 return `<button class="fan-row ${item.key === sel.key ? 'active' : ''}" data-sfan="${esc(item.key)}" type="button">
                   <div class="row-between" style="flex-wrap:nowrap;gap:8px;width:100%;">
@@ -3989,7 +4006,7 @@
 
                 ${sel.mode.kind === 'curve' ? `<svg id="fan-curve-svg" class="curve-svg" viewBox="0 0 600 250"></svg>` : ''}
 
-                ${sel.mode.kind === 'auto' ? `<span class="tag">BIOS Auto</span>` : ''}
+                ${sel.mode.kind === 'auto' ? `<span class="tag">Auto</span>` : ''}
               </div>
 
               ${sel.mode.kind === 'curve' ? `
@@ -4110,7 +4127,7 @@
           <line x1="${px}" y1="${padT}" x2="${px}" y2="${padT + ph}" stroke="var(--ink-2)" stroke-opacity="0.3" stroke-dasharray="2 3"/>
           <line x1="${padL}" y1="${py}" x2="${padL + pw}" y2="${py}" stroke="var(--ink-2)" stroke-opacity="0.3" stroke-dasharray="2 3"/>
           <rect x="${bx}" y="${by}" width="${pillW}" height="${pillH}" rx="2" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1"/>
-          <text x="${bx + pillW / 2}" y="${by + 14.5}" fill="var(--ink)" font-size="10.5" font-weight="600" text-anchor="middle" font-family="Cascadia Mono,Consolas,monospace">${ptT}°C · ${ptD}%</text>`;
+          <text x="${bx + pillW / 2}" y="${by + 14.5}" fill="var(--ink)" font-size="10.5" font-weight="600" text-anchor="middle" font-family="GoldmanUI,sans-serif">${ptT}°C · ${ptD}%</text>`;
       } else if (hoverPos) {
         const hx = toX(hoverPos.t), hy = toY(hoverPos.d);
         const pillW = 84, pillH = 20;
@@ -4120,15 +4137,15 @@
           <line x1="${hx}" y1="${padT}" x2="${hx}" y2="${padT + ph}" stroke="var(--seam-hi)" stroke-dasharray="2 3"/>
           <line x1="${padL}" y1="${hy}" x2="${padL + pw}" y2="${hy}" stroke="var(--seam-hi)" stroke-dasharray="2 3"/>
           <rect x="${bx}" y="${by}" width="${pillW}" height="${pillH}" rx="2" fill="var(--surface)" stroke="var(--seam-hi)" stroke-width="1"/>
-          <text x="${bx + pillW / 2}" y="${by + 13.5}" fill="var(--ink-2)" font-size="10" text-anchor="middle" font-family="Cascadia Mono,Consolas,monospace">${hoverPos.t}°C · ${hoverPos.d}%</text>`;
+          <text x="${bx + pillW / 2}" y="${by + 13.5}" fill="var(--ink-2)" font-size="10" text-anchor="middle" font-family="GoldmanUI,sans-serif">${hoverPos.t}°C · ${hoverPos.d}%</text>`;
       }
 
       svg.innerHTML = `
         <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity="0.28"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0.02"/></linearGradient></defs>
-        ${[0, 25, 50, 75, 100].map(v => `<line x1="${padL}" y1="${toY(v)}" x2="${padL + pw}" y2="${toY(v)}" stroke="var(--seam)"/><text x="${padL - 8}" y="${toY(v) + 4}" fill="var(--muted)" font-size="10.5" text-anchor="end" font-family="Cascadia Mono,Consolas,monospace">${v}%</text>`).join('')}
-        ${[20, 40, 60, 80, 100].map(t => `<line x1="${toX(t)}" y1="${padT}" x2="${toX(t)}" y2="${padT + ph}" stroke="var(--seam)"/><text x="${toX(t)}" y="${H - 10}" fill="var(--muted)" font-size="10.5" text-anchor="middle" font-family="Cascadia Mono,Consolas,monospace">${t}°C</text>`).join('')}
+        ${[0, 25, 50, 75, 100].map(v => `<line x1="${padL}" y1="${toY(v)}" x2="${padL + pw}" y2="${toY(v)}" stroke="var(--seam)"/><text x="${padL - 8}" y="${toY(v) + 4}" fill="var(--muted)" font-size="10.5" text-anchor="end" font-family="GoldmanUI,sans-serif">${v}%</text>`).join('')}
+        ${[20, 40, 60, 80, 100].map(t => `<line x1="${toX(t)}" y1="${padT}" x2="${toX(t)}" y2="${padT + ph}" stroke="var(--seam)"/><text x="${toX(t)}" y="${H - 10}" fill="var(--muted)" font-size="10.5" text-anchor="middle" font-family="GoldmanUI,sans-serif">${t}°C</text>`).join('')}
         <line x1="${padL}" y1="${floorY}" x2="${padL + pw}" y2="${floorY}" stroke="var(--warn)" stroke-dasharray="4 4" stroke-opacity="0.7"/>
-        <text x="${padL + pw - 4}" y="${floorY + 13}" fill="var(--warn)" font-size="10" text-anchor="end" font-family="Segoe UI Variable Text,Segoe UI,sans-serif">Min floor ${fan.min}%</text>
+        <text x="${padL + pw - 4}" y="${floorY + 13}" fill="var(--warn)" font-size="10" text-anchor="end" font-family="GoldmanUI,sans-serif">Min ${fan.min}%</text>
         <path d="${areaPath}" fill="url(#cg)"/>
         <path d="${dPath}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
         <g id="curve-live-group">${liveSvg}</g>
@@ -4199,28 +4216,6 @@
       </header>
 
       <div class="settings-grid">
-        <div class="about-band">
-          <div class="about-brand">
-            <img class="about-mark" src="/rgbit-mark.png" alt="RGBit" />
-            <div class="col" style="gap:2px;">
-              <div class="row" style="gap:8px;align-items:baseline;">
-                <span class="brand-wordmark" style="font-size:19px;"><span class="bw-r">R</span><span class="bw-g">G</span><span class="bw-b">B</span><span class="bw-it" style="font-size:17.5px;">it</span></span>
-                <span class="about-ver mono">v${esc(state.version || '1.0.0')}</span>
-              </div>
-              <span class="sec-label" style="margin:0;">About</span>
-            </div>
-          </div>
-          <div class="about-actions">
-            <button id="about-github" class="about-link-btn" type="button">
-              <svg class="about-ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.2l2.06 4.18 4.61.67-3.34 3.25.79 4.59L8 11.72l-4.12 2.17.79-4.59L1.33 6.05l4.61-.67z"/></svg>
-              <span>Star on GitHub</span>
-            </button>
-            <button id="about-coffee" class="about-link-btn coffee" type="button">
-              <svg class="about-ico" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M3 6h8v4.5A2.5 2.5 0 0 1 8.5 13h-3A2.5 2.5 0 0 1 3 10.5V6zm8 1h1.3a1.7 1.7 0 0 1 0 3.4H11M5.5 3.6c0-.8.7-1.1.7-1.8M8.3 3.6c0-.8.7-1.1.7-1.8"/></svg>
-              <span>Buy Me a Coffee</span>
-            </button>
-          </div>
-        </div>
         <div class="settings-cell">
           <div class="sec-title" style="margin-bottom:8px;">Display &amp; Startup</div>
           <div class="field">
@@ -4310,8 +4305,6 @@
       </div>
     `;
 
-    document.getElementById('about-github').onclick = () => ipc('openExternal', { url: 'https://github.com/jokwa135/RGBit' });
-    document.getElementById('about-coffee').onclick = () => ipc('openExternal', { url: 'https://buymeacoffee.com/jokwa135' });
     ws.querySelectorAll('[data-set-theme]').forEach(b => b.onclick = () => ipc('setTheme', { dark: b.dataset.setTheme === 'dark' }));
     document.getElementById('set-brands').onchange = e => ipc('setDisplayOptions', { show_brands: e.target.checked });
     document.getElementById('set-visuals').onchange = e => ipc('setDisplayOptions', { show_peripheral_visuals: e.target.checked });
@@ -4327,6 +4320,67 @@
     };
     ws.querySelectorAll('[data-pload]').forEach(b => b.onclick = () => ipc('setProfile', { name: b.dataset.pload }));
     ws.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => ipc('deleteProfile', { name: b.dataset.pdel }));
+  }
+
+  /* ---------- View 8: About (ISLEit-Structured) ---------- */
+  function renderAbout(ws) {
+    const ver = state.version || '1.0.0';
+    ws.innerHTML = `
+      <header class="ws-header">
+        <div class="ws-title-group">
+          <h1 class="ws-title about-title">About</h1>
+        </div>
+      </header>
+
+      <div class="about-page">
+        <div class="about-shell">
+          <div class="about-hero-card">
+            <div class="about-hero-icon-wrap">
+              <img class="about-hero-icon" src="/rgbit.png" alt="RGBit" />
+            </div>
+            <div class="about-hero-text">
+              <div class="about-hero-title">RGBit</div>
+              <div class="about-hero-ver">v${esc(ver)}</div>
+            </div>
+          </div>
+
+          <div class="about-meta-list">
+            <div class="about-meta-row">
+              <span class="about-meta-k">Version</span>
+              <span class="about-meta-v">v${esc(ver)}</span>
+            </div>
+            <div class="about-meta-row">
+              <span class="about-meta-k">Author</span>
+              <span class="about-meta-v">jokwa135</span>
+            </div>
+            <div class="about-meta-row">
+              <span class="about-meta-k">License</span>
+              <span class="about-meta-v">GPL-3.0</span>
+            </div>
+            <div class="about-meta-row">
+              <span class="about-meta-k">Source</span>
+              <button id="about-source" class="about-meta-link" type="button">github.com/jokwa135/RGBit</button>
+            </div>
+          </div>
+
+          <div class="about-pill-row">
+            <button id="about-github" class="about-pill-btn" type="button">
+              <svg class="about-ico star" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.2l2.06 4.18 4.61.67-3.34 3.25.79 4.59L8 11.72l-4.12 2.17.79-4.59L1.33 6.05l4.61-.67z"/></svg>
+              <span>Star on GitHub</span>
+            </button>
+            <button id="about-coffee" class="about-pill-btn coffee" type="button">
+              <svg class="about-ico coffee" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M3 6h8v4.5A2.5 2.5 0 0 1 8.5 13h-3A2.5 2.5 0 0 1 3 10.5V6zm8 1h1.3a1.7 1.7 0 0 1 0 3.4H11M5.5 3.6c0-.8.7-1.1.7-1.8M8.3 3.6c0-.8.7-1.1.7-1.8"/></svg>
+              <span>Buy Me a Coffee</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const openGitHub = () => ipc('openExternal', { url: 'https://github.com/jokwa135/RGBit' });
+    document.getElementById('about-source').onclick = openGitHub;
+    document.getElementById('about-github').onclick = openGitHub;
+    document.getElementById('about-coffee').onclick = () => ipc('openExternal', { url: 'https://buymeacoffee.com/jokwa135' });
   }
 
   /* ---------- Persistent Rail & Frameless Window Controls ---------- */

@@ -69,13 +69,13 @@ pub enum Transport {
 impl Transport {
     pub fn label(self) -> &'static str {
         match self {
-            Transport::UsbHid => "USB HID",
-            Transport::LampArray => "LampArray",
+            Transport::UsbHid => "USB",
+            Transport::LampArray => "Dynamic Lighting",
             Transport::Ble => "Bluetooth",
             Transport::Lan => "Network",
             Transport::Serial => "Serial",
-            Transport::SmBus => "SMBus",
-            Transport::NvApi => "GPU I2C",
+            Transport::SmBus => "Motherboard",
+            Transport::NvApi => "GPU",
             Transport::Custom => "Custom",
         }
     }

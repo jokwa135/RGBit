@@ -10,6 +10,7 @@ mod discover;
 mod engine;
 mod fans;
 mod hotplug;
+mod isleit;
 mod live_lighting;
 mod launcher;
 mod macro_runner;

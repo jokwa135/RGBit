@@ -23,12 +23,8 @@ for name in ["PawnIOLib.dll","SmbusPIIX4.bin","LpcIO.bin"]:
     source=ROOT/"dist"/name
     assert source.is_file(),f"Required hardware library is missing: {source}"
     shutil.copy2(source,folder/name)
-for name in ["README.md","LICENSE","COPYING-GPL3"]:
+for name in ["README.md","LICENSE","COPYING-GPL3","THIRD_PARTY_NOTICES.md"]:
     shutil.copy2(ROOT/name,folder/name)
-licenses=folder/"licenses"
-licenses.mkdir()
-for file in (ROOT/"assets").glob("*-OFL.txt"):
-    shutil.copy2(file,licenses/file.name)
 shutil.copy2(ROOT/"assets"/"rgbit.ico",folder/"rgbit.ico")
 archive=a.output/"RGBit-windows-x64.zip"
 with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:

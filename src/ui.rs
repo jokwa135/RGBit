@@ -108,6 +108,21 @@ fn task_exists() -> bool {
         .unwrap_or(false)
 }
 
+fn open_external_url(url: &str) {
+    let open_w: Vec<u16> = "open\0".encode_utf16().collect();
+    let url_w: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        windows_sys::Win32::UI::Shell::ShellExecuteW(
+            std::ptr::null_mut(),
+            open_w.as_ptr(),
+            url_w.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+        );
+    }
+}
+
 trait HiddenWindow {
     fn creation_flags_hidden(&mut self) -> &mut Self;
 }
@@ -731,11 +746,7 @@ impl App {
     }
 
     fn tab_keyboard(&mut self, ui: &mut egui::Ui) {
-        style::page_header(
-            ui,
-            "Keyboard",
-            "ROG Falchion Ace: paint keys and fix keys whose colours look off.",
-        );
+        style::page_header(ui, "Keyboard", "");
         let Some(kb) = self.devices.iter().find(|d| d.kind == DeviceKind::Keyboard).cloned() else {
             style::card(ui, None, |ui| ui.label("Keyboard not found."));
             return;
@@ -811,14 +822,6 @@ impl App {
                     self.calib_code = self.keys[i].code;
                 }
             }
-            style::hint(
-                ui,
-                if per_key {
-                    "Click or drag across keys to paint them with the brush."
-                } else {
-                    "Click a key to select it for colour correction below."
-                },
-            );
         });
         if changed {
             *self.settings_mut(&kb.id) = s;
@@ -828,10 +831,8 @@ impl App {
 
         let mut apply = false;
         style::card(ui, Some("Colour correction"), |ui| {
-            style::hint(ui, "For keys whose LEDs look off, e.g. white looking yellow. Turn on the white test, pick a key, then lower red/green until it matches its neighbours.");
-            ui.add_space(4.0);
             style::row(ui, "White test", |ui| {
-                if style::toggle(ui, &mut self.white_test, "Show all keys white").changed() {
+                if style::toggle(ui, &mut self.white_test, "White test").changed() {
                     apply = true;
                 }
             });
@@ -895,10 +896,6 @@ impl App {
                     apply = true;
                 }
             });
-            style::hint(
-                ui,
-                "If corrected keys end up dimmer than the rest, lower the keyboard brightness until they match.",
-            );
         });
         if apply {
             self.apply_device(&kb);
@@ -906,7 +903,52 @@ impl App {
     }
 
     fn tab_settings(&mut self, ui: &mut egui::Ui) {
-        style::page_header(ui, "Settings", "Profiles, startup and diagnostics.");
+        style::page_header(ui, "Settings", "");
+        let pal = style::palette();
+        let ver = env!("CARGO_PKG_VERSION");
+        style::card(ui, Some("About"), |ui| {
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+                ui.painter().rect_filled(r, CornerRadius::same(8), pal.accent);
+                for (i, h) in [16.0f32, 22.0, 14.0].iter().enumerate() {
+                    let a = r.min + Vec2::new(7.5 + i as f32 * 8.0, 29.0 - *h);
+                    ui.painter().rect_filled(
+                        Rect::from_min_size(a, Vec2::new(5.0, *h)),
+                        CornerRadius::same(2),
+                        Color32::WHITE,
+                    );
+                }
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new("RGBit").font(style::heading_font(18.0)).color(pal.text));
+                    ui.label(egui::RichText::new(format!("v{ver}")).small().color(pal.muted));
+                });
+            });
+            ui.add_space(10.0);
+            for (k, v) in [
+                ("Version", format!("v{ver}")),
+                ("Author", "jokwa135".into()),
+                ("License", "GPL-3.0".into()),
+                ("Source", "github.com/jokwa135/RGBit".into()),
+            ] {
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(k).color(pal.muted));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(egui::RichText::new(v).font(style::heading_font(13.0)).color(pal.text));
+                    });
+                });
+            }
+            ui.separator();
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Star on GitHub").clicked() && !self.preview {
+                    open_external_url("https://github.com/jokwa135/RGBit");
+                }
+                if ui.button("Buy Me a Coffee").clicked() && !self.preview {
+                    open_external_url("https://buymeacoffee.com/jokwa135");
+                }
+            });
+        });
         style::card(ui, Some("Profiles"), |ui| {
             style::row(ui, "Active profile", |ui| {
                 let names: Vec<String> = self.cfg.profiles.keys().cloned().collect();
@@ -1287,7 +1329,7 @@ impl App {
                             Tab::Keyboard => self.tab_keyboard(ui),
                             Tab::Peripherals => self.tab_peripherals(ui),
                             Tab::Fans => {
-                                style::page_header(ui, "Cooling", "Motherboard and GPU temperatures and fan curves.");
+                                style::page_header(ui, "Cooling", "");
                                 let ch = self.fans.ui(ui, &mut self.cfg.fan_modes, &mut self.cfg.gpu_fan_modes);
                                 if ch {
                                     self.cfg.save();

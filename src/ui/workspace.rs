@@ -9,7 +9,6 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new("Lighting").font(style::heading_font(24.0)).color(pal.text));
-                ui.label(RichText::new("Aura sync and device output").size(13.0).color(pal.muted));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
