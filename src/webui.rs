@@ -2128,11 +2128,15 @@ impl HostState {
         let gpu_name = gpu_list.first().and_then(|g| g.gpu_name.clone());
         let gpu_temp = gpu_list.first().and_then(|g| g.temp_c);
         let mut gpu_fans_json = Vec::new();
+        let multi_gpu = gpu_list.len() > 1;
         for g in &gpu_list {
-            let label_prefix = g.gpu_name.as_deref().unwrap_or("GPU");
             for (idx, f) in g.fans.iter().enumerate() {
                 let key = format!("gpu:{}", f.cooler_id);
-                let default_label = format!("{label_prefix} Fan {}", idx + 1);
+                let default_label = if multi_gpu {
+                    format!("GPU {} Fan {}", g.gpu_index + 1, idx + 1)
+                } else {
+                    format!("GPU Fan {}", idx + 1)
+                };
                 let display_name = self
                     .cfg
                     .fan_names
