@@ -926,10 +926,10 @@ impl App {
                 });
 
                 style::card(ui, Some("Launch applications"), |ui| {
-                    for i in 0..4 {
+                    for (i, app) in self.cfg.launch_apps.iter_mut().enumerate() {
                         style::row(ui, &format!("Slot {}", i + 1), |ui| {
                             ui.add(
-                                egui::TextEdit::singleline(&mut self.cfg.launch_apps[i])
+                                egui::TextEdit::singleline(app)
                                     .hint_text("Executable path (.exe)")
                                     .desired_width(ui.available_width().clamp(140.0, 320.0)),
                             );
