@@ -3915,7 +3915,7 @@
         level: null, min: b.min_duty, mode: b.mode, sensorTemp: f.cpu_temp, sensorName: 'CPU',
       })),
       ...(f.gpu_fans || []).map((g, i) => ({
-        key: `gpu:${g.cooler_id}`, kind: 'gpu', id: g.cooler_id, name: g.name || `${gpuLabel} Fan ${i + 1}`, rpm: g.rpm,
+        key: `gpu:${g.cooler_id}`, kind: 'gpu', id: g.cooler_id, name: g.name || `GPU Fan ${i + 1}`, rpm: g.rpm,
         level: g.level, min: Math.max(30, g.min_level || 30), mode: g.mode, sensorTemp: f.gpu_temp, sensorName: 'GPU',
       })),
     ];
